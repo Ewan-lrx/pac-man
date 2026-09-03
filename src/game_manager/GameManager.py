@@ -105,7 +105,7 @@ class GameManager:
             self.ghosts.append(Ghost((self.heigth - 1, self.width - 1),
                                      self.player,
                                      True,
-                                     self.mazze)
+                                     self.maze)
         except Exception as e:
             print(f"ERROR: unable to initialize the ghosts entites: {e}")
             exit()
