@@ -1,134 +1,110 @@
-from typing import Any, Tuple, Dict
-from random import shuflle
-import MazeGenerator
+"""Ghost entity: autonomous movement through the maze."""
+
+import random
+from typing import Dict, List, Tuple
+
+from ..player.Player import Player
+
+# Wall bit codes, matching MazeGenerator's own encoding.
+_WALL_N = 1
+_WALL_E = 2
+_WALL_S = 4
+_WALL_W = 8
+
+# direction -> (dx, dy, wall_bit_to_check)
+_DIRECTIONS: Dict[str, Tuple[int, int, int]] = {
+    "N": (0, -1, _WALL_N),
+    "E": (1, 0, _WALL_E),
+    "S": (0, 1, _WALL_S),
+    "W": (-1, 0, _WALL_W),
+}
+
 
 class Ghost:
-    def __init__(self, initial_pos: Any,
-                 player: Any, agressive_behavior: bool,
-                 maze: Any) -> None:
+    """A ghost that chases, flees from, or wanders around the player."""
+
+    def __init__(
+        self,
+        initial_pos: Tuple[int, int],
+        player: Player,
+        aggressive: bool,
+        maze: List[List[int]],
+    ) -> None:
+        """Create a ghost at `initial_pos`.
+
+        Args:
+            initial_pos: (x, y) starting cell.
+            player: the Player instance to chase or flee from.
+            aggressive: if True, moves toward the player when not
+                vulnerable; if False, moves randomly instead.
+            maze: the raw maze grid (list[list[int]]) shared with the
+                game manager — never the MazeGenerator object itself.
+        """
         self.cur_pos = initial_pos
-        self.cur_pos_value = cur_pos_value
-        self.is_vulnerable = False
         self.player = player
-        self.agressive_behavior = agressive_behavior
+        self.aggressive = aggressive
         self.maze = maze
+        self.is_vulnerable = False
 
-    def calc_player_dist(self, x: int, y: int) -> float:
-    """
-    Calculates the heuristic distance between 2 points
-    """
-        return ((x - self.player.cur_pos[0]) ** 2 +
-                (y - self.player.cur_pos[1] ** 2) ** 0.5
+    def _possible_moves(self) -> Dict[str, Tuple[int, int]]:
+        """Return {direction: (x, y)} for every neighbor reachable from
+        the current cell (i.e. not blocked by a wall).
+        """
+        x, y = self.cur_pos
+        cell = self.maze[y][x]
+        height = len(self.maze)
+        width = len(self.maze[0]) if height else 0
+        moves: Dict[str, Tuple[int, int]] = {}
+        for direction, (dx, dy, wall_bit) in _DIRECTIONS.items():
+            if cell & wall_bit:
+                continue  # wall in that direction, can't go there
+            nx, ny = x + dx, y + dy
+            if 0 <= nx < width and 0 <= ny < height:
+                moves[direction] = (nx, ny)
+        return moves
 
-    def get_possible_mov(self) -> Dict[str, int]:
-        return {'N': pos & 1,
-                'E': pos & 2,
-                'S': pos & 4,
-                'W': pos & 8}
+    def _distance_to_player(self, pos: Tuple[int, int]) -> float:
+        """Euclidean distance from `pos` to the player's current cell."""
+        px, py = self.player.cur_pos
+        x, y = pos
+        return ((x - px) ** 2 + (y - py) ** 2) ** 0.5
 
+    def _runaway(self) -> Tuple[int, int]:
+        """Move to the neighbor farthest from the player.
 
-    def runaway(self) -> Tuple[int, int]:
-    """
-    Behavior of the ghosts when the player can it them.
-    Custom implementation of A*: calculates the distance from the player
-    on every possible adjacent cell and moves to the farthest cell from
-    the player
-    """
-        try:
-            cost = []
-            possible_moves = self.get_possible_mov(self.cur_pos)
-            if possible_moves['N']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0] + 1][cur_pos[1]]))
-            else
-                cost.append(10000000000)
-            if possible_moves['E']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0]][cur_pos[1] + 1]))
-            else
-                cost.append(10000000000)
-            if possible_moves['S']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0] - 1][cur_pos[1]]))
-            else
-                cost.append(10000000000)
-            if possible_moves['W']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0]][cur_pos[1] - 1]))
-            else
-                cost.append(10000000000)
-            if max(cost) == cost[0]:
-                self.cur_pos = tuple(cur_pos[0] + 1, cur_pos[1])
-            if max(cost) == cost[1]:
-                self.cur_pos = tuple(cur_pos[0], cur_pos[1] + 1)
-            if max(cost) == cost[2]:
-                self.cur_pos = tuple(cur_pos[0] - 1, cur_pos[1] - 1)
-            if max(cost) == cost[3]:
-                self.cur_pos  = tuple(cur_pos[0], cur_pos[1] - 1)
+        Used while the ghost is vulnerable (e.g. after the player ate
+        a super-pacgum).
+        """
+        moves = self._possible_moves()
+        if not moves:
             return self.cur_pos
-        except Exception as e:
-            print(f"ERROR: {e}")
-            exit()
+        self.cur_pos = max(moves.values(), key=self._distance_to_player)
+        return self.cur_pos
 
-    def agressive_move(self) -> Tuple[int, int]:
-    """
-    Second behavior of a ghost (bottom right ghost).
-    Custom implementation of A*: calculates the distance from the player
-    on every possible adjacent cell and moves to the closest cell from
-    the player
-    """
-
-        try:
-            cost = []
-            possible_moves = self.get_possible_mov(self.cur_pos)
-            if possible_moves['N']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0] + 1][cur_pos[1]]))
-            else
-                cost.append(10000000000)
-            if possible_moves['E']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0]][cur_pos[1] + 1]))
-            else
-                cost.append(10000000000)
-            if possible_moves['S']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0] - 1][cur_pos[1]]))
-            else
-                cost.append(10000000000)
-            if possible_moves['W']:
-                cost.append(self.calc_player_dist(self.maze._maze[cur_pos[0]][cur_pos[1] - 1]))
-            else
-                cost.append(10000000000)
-            if min(cost) == cost[0]:
-                self.cur_pos = tuple(cur_pos[0] + 1, cur_pos[1])
-            if min(cost) == cost[1]:
-                self.cur_pos = tuple(cur_pos[0], cur_pos[1] + 1)
-            if min(cost) == cost[2]:
-                self.cur_pos = tuple(cur_pos[0] - 1, cur_pos[1] - 1)
-            if min(cost) == cost[3]:
-                self.cur_pos  = tuple(cur_pos[0], cur_pos[1] - 1)
+    def _aggressive_move(self) -> Tuple[int, int]:
+        """Move to the neighbor closest to the player."""
+        moves = self._possible_moves()
+        if not moves:
             return self.cur_pos
-        except Exception as e:
-            print(f"ERROR: {e}")
-            exit()
+        self.cur_pos = min(moves.values(), key=self._distance_to_player)
+        return self.cur_pos
 
-    def random_move(self) -> Tuple[int, int]:
-    """
-    Moves randomly to an adjacent cell
-    """
-        try:
-            possible_moves = self.get_possible_mov(self.cur_pos)
-            moves = ['N', 'E', 'S', 'W']
-            random.shuffle(moves)
-            for c in moves:
-                if possible_moves[c] != 10000000000:
-                    move = c
-                    break
-            if c == 'N':
-                self.cur_pos = tuple(cur_pos[0] + 1, cur_pos[1])
-            elif c == 'E':
-                self.cur_pos = tuple(cur_pos[0], cur_pos[1] + 1)
-            elif c == 'S':
-                self.cur_pos = tuple(cur_pos[0] - 1, cur_pos[1] - 1)
-            elif c == 'W':
-                self.cur_pos  = tuple(cur_pos[0], cur_pos[1] - 1)
-            else
-                raise ValueError("Isolated cell: movement impossible"
+    def _random_move(self) -> Tuple[int, int]:
+        """Move to a random reachable neighbor."""
+        moves = self._possible_moves()
+        if not moves:
             return self.cur_pos
-        except Exception as e:
-            print(f"ERROR: {e}")
-            exit()
+        self.cur_pos = random.choice(list(moves.values()))
+        return self.cur_pos
+
+    def move(self) -> Tuple[int, int]:
+        """Advance the ghost by one cell according to its current state.
+
+        Priority: flee if vulnerable, otherwise chase if aggressive,
+        otherwise wander randomly.
+        """
+        if self.is_vulnerable:
+            return self._runaway()
+        if self.aggressive:
+            return self._aggressive_move()
+        return self._random_move()
