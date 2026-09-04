@@ -1,0 +1,27 @@
+from typing import Any, Dict
+from .GameState import GameState
+from .MenuState import MenuState
+
+class Engine:
+    def __init__(self, config: Dict[str, Any]) -> None:
+        """
+        Start on the main menu
+        """
+        self.state: GameState = MenuState(config)
+
+    def on_key(self, key: str) -> None:
+        """
+        Forward a key press to the active state
+        """
+        next_state = self.state.handle_key(key)
+        if next_state is not None:
+            self.state = next_state
+
+    def on_frame(self, df: float, surface: Any) -> None:
+        """
+        Advance and render the active state for one frame
+        """
+        next_state = self.state.update(dt)
+        if next_state is not None:
+            self.state = next_state
+        self.state.render(surface)
