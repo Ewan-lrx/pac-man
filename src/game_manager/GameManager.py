@@ -1,20 +1,16 @@
 """Game manager: orchestrates maze generation, entities and game state."""
 
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional
 
 from mazegenerator import MazeGenerator
 
+from ..maze.Maze import Maze
 from ..entities.player.Player import Player
 from ..entities.ghost.Ghost import Ghost
 from ..entities.pacgums.pacgum import Pacgum
 from ..entities.pacgums.super_pacgum import SuperPacgum
 
-# Wall bit codes, matching MazeGenerator's own encoding.
-_WALL_N = 1
-_WALL_E = 2
-_WALL_S = 4
-_WALL_W = 8
-_BLOCKED_CELL = 15  # "42" pattern cell: closed on all 4 sides, never walkable.
+Gum = Any  # Pacgum | SuperPacgum | None, kept loose to avoid an import cycle
 
 
 class GameManager:
@@ -44,12 +40,12 @@ class GameManager:
 
         self.current_level: int = 0
         self.score: int = 0
-        self.width: int = 0
-        self.height: int = 0
-        self.maze: List[List[int]] = []
-        self.pacgums: List[List[Optional[object]]] = []
+        self.maze: Maze
+        self.pacgums: List[List[Gum]] = []
         self.ghosts: List[Ghost] = []
-        self.player: Optional[Player] = None
+        # Declared (not assigned) here: always set by _load_level below,
+        # or __init__ never completes (the exception propagates).
+        self.player: Player
 
         self._load_level(self.current_level)
 
@@ -67,24 +63,94 @@ class GameManager:
         """
         try:
             level = self.levels[index]
-            self.width = int(level["width"])
-            self.height = int(level["height"])
+            width = int(level["width"])
+            height = int(level["height"])
             level_seed = self.seed if index == 0 else 0
             maze_gen = MazeGenerator(
-                size=(self.width, self.height),
+                size=(width, height),
                 perfect=False,
                 seed=level_seed,
             )
-            self.maze = maze_gen.maze  # public property, never touch ._maze
+            self.maze = Maze(maze_gen.maze)  # public .maze property, never ._maze
 
-            spawn = self._find_open_cell_near(self.width // 2, self.height // 2)
-            self.player = Player(spawn)
+            spawn = self.maze.find_open_cell_near(
+                self.maze.width // 2, self.maze.height // 2
+            )
+            self.player = Player(spawn, lives=self.lives)
 
-            self.ghosts = self._create_ghosts()
+            self.ghosts = self._create_ghosts(self.player)
             self.pacgums = self._create_gums()
         except Exception as exc:
             print(f"ERROR: unable to load level {index}: {exc}")
             raise
+
+    # ------------------------------------------------------------------
+    # Player actions (called by the future game loop / UI layer)
+    # ------------------------------------------------------------------
+
+    def move_player(self, direction: str) -> str:
+        """Advance the player one cell and resolve all resulting collisions.
+
+        This is the single entry point the UI layer should call on every
+        directional key press. Returns a short status for it to react to:
+            "blocked"        - a wall stopped the move, nothing happened
+            "moved"          - the player moved, game continues
+            "game_over"      - the player lost their last life
+            "level_complete" - every pacgum on this level has been eaten
+        """
+        if not self.player.move(direction, self.maze):
+            return "blocked"
+
+        x, y = self.player.cur_pos
+        gum = self.pacgums[y][x]
+        if gum is not None:
+            is_super = isinstance(gum, SuperPacgum)
+            self.score += self.super_pacgum_points if is_super else self.pacgum_points
+            if is_super:
+                for ghost in self.ghosts:
+                    ghost.is_vulnerable = True
+            self.pacgums[y][x] = None
+
+        if self._resolve_ghost_collisions() == "game_over":
+            return "game_over"
+
+        if all(cell is None for row in self.pacgums for cell in row):
+            return "level_complete"
+        return "moved"
+
+    def tick_ghosts(self) -> Optional[str]:
+        """Advance every ghost by one cell and resolve any collision.
+
+        Meant to be called by the game loop on a fixed timer, independent
+        of player input (ghosts move on their own between key presses).
+        Returns "game_over" if this caused the player to lose their last
+        life, None otherwise.
+        """
+        for ghost in self.ghosts:
+            ghost.move()
+        return self._resolve_ghost_collisions()
+
+    def _resolve_ghost_collisions(self) -> Optional[str]:
+        """Check every ghost against the player's current cell.
+
+        A vulnerable ghost touching the player is eaten (score + instant
+        respawn at its corner); a normal ghost costs the player a life.
+        Shared by `move_player` and `tick_ghosts` so both trigger the
+        exact same rules.
+        """
+        for ghost in self.ghosts:
+            if ghost.cur_pos != self.player.cur_pos:
+                continue
+            if ghost.is_vulnerable:
+                self.score += self.ghost_points
+                ghost.is_vulnerable = False
+                # TODO: respawn after a delay (5-10s) instead of instantly,
+                # once PlayingState's clock exposes a per-ghost timer
+                # (spec VI.3).
+                ghost.cur_pos = ghost.start_pos
+            elif not self.player.lose_life():
+                return "game_over"
+        return None
 
     # ------------------------------------------------------------------
     # Validation
@@ -137,71 +203,45 @@ class GameManager:
             return default
 
     # ------------------------------------------------------------------
-    # Spawn helpers
-    # ------------------------------------------------------------------
-
-    def _find_open_cell_near(self, cx: int, cy: int) -> Tuple[int, int]:
-        """Return the closest walkable cell to (cx, cy), spiralling outward.
-
-        Needed because the maze center (where the player spawns) overlaps
-        the decorative '42' pattern, whose cells (value 15) are sealed off.
-        """
-        if self.maze[cy][cx] != _BLOCKED_CELL:
-            return (cx, cy)
-        max_radius = max(self.width, self.height)
-        for radius in range(1, max_radius + 1):
-            for dx in range(-radius, radius + 1):
-                for dy in range(-radius, radius + 1):
-                    x, y = cx + dx, cy + dy
-                    if (
-                        0 <= x < self.width
-                        and 0 <= y < self.height
-                        and self.maze[y][x] != _BLOCKED_CELL
-                    ):
-                        return (x, y)
-        return (cx, cy)  # should never happen on a real generated maze
-
-    # ------------------------------------------------------------------
     # Entities creation
     # ------------------------------------------------------------------
 
-    def _create_ghosts(self) -> List[Ghost]:
+    def _create_ghosts(self, player: Player) -> List[Ghost]:
         """Create the 4 ghosts, one per corner.
 
         Top-left, top-right and bottom-left get a randomly-moving ghost;
         bottom-right gets an aggressive (player-seeking) ghost.
         """
         corners = [
-            self._find_open_cell_near(0, 0),
-            self._find_open_cell_near(self.width - 1, 0),
-            self._find_open_cell_near(0, self.height - 1),
+            self.maze.find_open_cell_near(0, 0),
+            self.maze.find_open_cell_near(self.maze.width - 1, 0),
+            self.maze.find_open_cell_near(0, self.maze.height - 1),
         ]
         ghosts = [
-            Ghost(pos, self.player, aggressive=False, maze=self.maze)
-            for pos in corners
+            Ghost(pos, player, aggressive=False, maze=self.maze) for pos in corners
         ]
-        bottom_right = self._find_open_cell_near(self.width - 1, self.height - 1)
-        ghosts.append(
-            Ghost(bottom_right, self.player, aggressive=True, maze=self.maze)
+        bottom_right = self.maze.find_open_cell_near(
+            self.maze.width - 1, self.maze.height - 1
         )
+        ghosts.append(Ghost(bottom_right, player, aggressive=True, maze=self.maze))
         return ghosts
 
-    def _create_gums(self) -> List[List[Optional[object]]]:
+    def _create_gums(self) -> List[List[Gum]]:
         """Fill the maze with pacgums, and super-pacgums on the 4 corners.
 
-        Blocked cells (the '42' pattern, value 15) get no gum at all.
+        Blocked cells (the '42' pattern) get no gum at all.
         """
         corners = {
-            self._find_open_cell_near(0, 0),
-            self._find_open_cell_near(self.width - 1, 0),
-            self._find_open_cell_near(0, self.height - 1),
-            self._find_open_cell_near(self.width - 1, self.height - 1),
+            self.maze.find_open_cell_near(0, 0),
+            self.maze.find_open_cell_near(self.maze.width - 1, 0),
+            self.maze.find_open_cell_near(0, self.maze.height - 1),
+            self.maze.find_open_cell_near(self.maze.width - 1, self.maze.height - 1),
         }
-        grid: List[List[Optional[object]]] = []
-        for y in range(self.height):
-            row: List[Optional[object]] = []
-            for x in range(self.width):
-                if self.maze[y][x] == _BLOCKED_CELL:
+        grid: List[List[Gum]] = []
+        for y in range(self.maze.height):
+            row: List[Gum] = []
+            for x in range(self.maze.width):
+                if self.maze.is_blocked_cell(x, y):
                     row.append(None)
                 elif (x, y) in corners:
                     row.append(SuperPacgum((x, y)))
