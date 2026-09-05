@@ -34,8 +34,13 @@ class PlayingState(GameState):
         """
         Move the player, toggle a cheat, or open the pause menu on ESCAPE.
         """
+        if key == "L":
+            self.gm.player.lives += 1
         if key == "F":
             self.cheats.freeze = not self.cheats.freeze
+            return None
+        if key == "T":
+            self.cheats.stop_time = not self.cheats.stop_time
             return None
         if key == "ESCAPE":
             from .PauseState import PauseState
@@ -49,18 +54,14 @@ class PlayingState(GameState):
         """
         Advance the level timer and move the ghosts on a fixed tick.
         """
-        self.level_clock.tick(dt)
+        if not self.cheats.stop_time:
+            self.level_clock.tick(dt)
         if self.level_clock.is_expired():
             from .GameOverState import GameOverState
             return GameOverState(self.gm.score, self.config)
-
         if self.cheats.freeze:
-            # Ghosts don't tick, and dt is discarded rather than
-            # accumulated, so un-freezing doesn't trigger a burst of
-            # catch-up ticks all at once.
             self._ghost_accumulator = 0.0
             return None
-
         self._ghost_accumulator += dt
         while self._ghost_accumulator >= GHOST_TICK:
             self._ghost_accumulator -= GHOST_TICK

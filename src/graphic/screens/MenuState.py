@@ -1,9 +1,5 @@
-"""MenuState: the game's main menu (spec VI.8)."""
-
 from typing import Any, Dict, Optional
-
 import pygame
-
 from ...game_loop.GameState import GameState
 
 # TODO: add "View Highscores" once the highscore module exists (spec V.5).
@@ -19,7 +15,9 @@ _INSTRUCTIONS = [
     "Press ENTER to go back",
     "",
     "CHEATS:",
-    "f: toggle freeze ghost cheat"
+    "f: toggle ghost freeze",
+    "t: pause/unpause the timer",
+    "l: +1 player life",
 ]
 
 

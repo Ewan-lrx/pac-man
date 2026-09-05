@@ -4,3 +4,4 @@ class Cheats:
         self.level_skip = False
         self.freeze = False
         self.add_life = False
+        self.stop_time = False
