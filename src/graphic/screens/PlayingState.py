@@ -9,11 +9,11 @@ from typing import Any, Dict, Optional
 
 import pygame
 
-from .GameState import GameState
-from .LevelClock import LevelClock
-from ..game_manager.GameManager import GameManager
-from ..entities.pacgums.super_pacgum import SuperPacgum
-from ..maze.Maze import WALL_E, WALL_N, WALL_S, WALL_W
+from ...game_loop.GameState import GameState
+from ...game_loop.LevelClock import LevelClock
+from ...game_manager.GameManager import GameManager
+from ...entities.pacgums.super_pacgum import SuperPacgum
+from ...maze.Maze import WALL_E, WALL_N, WALL_S, WALL_W
 
 CELL_SIZE = 24
 GHOST_TICK = 0.2  # seconds between ghost moves, independent of the frame rate

@@ -4,7 +4,7 @@ from typing import Any, Dict, Optional
 
 import pygame
 
-from .GameState import GameState
+from ...game_loop.GameState import GameState
 
 # TODO: once the highscore module exists, this is where the player
 # should be prompted to enter their name (spec V.5 / VI.7) before

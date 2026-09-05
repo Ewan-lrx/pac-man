@@ -9,7 +9,7 @@ from typing import Any, Dict, Optional
 
 import pygame
 
-from .GameState import GameState
+from ...game_loop.GameState import GameState
 
 # TODO: same as GameOverState — hook the highscore name entry here
 # once that module exists (spec V.5 / VI.7).

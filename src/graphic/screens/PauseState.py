@@ -4,7 +4,7 @@ from typing import Any, Optional
 
 import pygame
 
-from .GameState import GameState
+from ...game_loop.GameState import GameState
 from .PlayingState import PlayingState
 
 _OPTIONS = ["Resume", "Main Menu"]
