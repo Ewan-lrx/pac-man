@@ -16,6 +16,7 @@ _KEY_MAP = {
     pygame.K_f: "F",
     pygame.K_t: "T",
     pygame.K_l: "L",
+    pygame.K_i: "I",
 }
 
 

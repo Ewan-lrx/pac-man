@@ -34,6 +34,8 @@ class PlayingState(GameState):
         """
         Move the player, toggle a cheat, or open the pause menu on ESCAPE.
         """
+        if key == "I":
+            self.cheats.invu = not self.cheats.invu
         if key == "L":
             self.gm.player.lives += 1
         if key == "F":
@@ -48,7 +50,8 @@ class PlayingState(GameState):
         direction = _KEY_TO_DIRECTION.get(key)
         if direction is None:
             return None
-        return self._state_for_status(self.gm.move_player(direction))
+        return self._state_for_status(self.gm.move_player(direction,
+                                                          self.cheats.invu))
 
     def update(self, dt: float) -> Optional[GameState]:
         """
@@ -65,7 +68,7 @@ class PlayingState(GameState):
         self._ghost_accumulator += dt
         while self._ghost_accumulator >= GHOST_TICK:
             self._ghost_accumulator -= GHOST_TICK
-            status = self.gm.tick_ghosts()
+            status = self.gm.tick_ghosts(self.cheats.invu)
             next_state = self._state_for_status(status)
             if next_state is not None:
                 return next_state

@@ -74,7 +74,7 @@ class GameManager:
             print(f"ERROR: unable to load level {index}: {exc}")
             raise
 
-    def move_player(self, direction: str) -> str:
+    def move_player(self, direction: str, invu: bool) -> str:
         """
         Advance the player one cell and resolve all resulting collisions.
         This is the single entry point the UI layer should call on every
@@ -98,13 +98,13 @@ class GameManager:
                 for ghost in self.ghosts:
                     ghost.is_vulnerable = True
             self.pacgums[y][x] = None
-        if self._resolve_ghost_collisions() == "game_over":
+        if self._resolve_ghost_collisions(invu) == "game_over":
             return "game_over"
         if all(cell is None for row in self.pacgums for cell in row):
             return "level_complete"
         return "moved"
 
-    def tick_ghosts(self) -> Optional[str]:
+    def tick_ghosts(self, invu: bool) -> Optional[str]:
         """
         Advance every ghost by one cell and resolve any collision.
         Meant to be called by the game loop on a fixed timer, independent
@@ -120,9 +120,9 @@ class GameManager:
             other_positions = {g.cur_pos for g in self.ghosts
                                if g is not ghost}
             ghost.move(other_positions)
-        return self._resolve_ghost_collisions()
+        return self._resolve_ghost_collisions(invu)
 
-    def _resolve_ghost_collisions(self) -> Optional[str]:
+    def _resolve_ghost_collisions(self, invu: bool) -> Optional[str]:
         """
         Check every ghost against the player's current cell.
         A vulnerable ghost touching the player is eaten (score + instant
@@ -140,7 +140,7 @@ class GameManager:
                 # once PlayingState's clock exposes a per-ghost timer
                 # (spec VI.3).
                 ghost.cur_pos = ghost.start_pos
-            elif not self.player.lose_life():
+            elif not invu and not self.player.lose_life():
                 return "game_over"
         return None
 

@@ -4,9 +4,10 @@ from ...game_loop.GameState import GameState
 from .PlayingState import PlayingState
 _OPTIONS = ["Resume", "Main Menu",
             "", "Cheats",
-            "f: toggle ghost freeze",
-            "t: pause/unpause the timer",
-            "l: add 1 life to the player",]
+            "F: toggle ghost freeze",
+            "T: pause/unpause the timer",
+            "L: add 1 life to the player",
+            "I: toggle invulnerability",]
 
 
 class PauseState(GameState):

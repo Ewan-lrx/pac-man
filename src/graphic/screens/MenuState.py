@@ -15,9 +15,10 @@ _INSTRUCTIONS = [
     "Press ENTER to go back",
     "",
     "CHEATS:",
-    "f: toggle ghost freeze",
-    "t: pause/unpause the timer",
-    "l: +1 player life",
+    "F: toggle ghost freeze",
+    "T: pause/unpause the timer",
+    "L: +1 player life",
+    "I: toggle invulnerability",
 ]
 
 
