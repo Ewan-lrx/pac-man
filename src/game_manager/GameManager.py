@@ -8,6 +8,12 @@ from ..entities.pacgums.super_pacgum import SuperPacgum
 
 Gum = Any
 
+# Sane bounds for a single level's width/height, in cells. Keeps the
+# window a reasonable size and avoids pathologically slow maze
+# generation/rendering from a mistyped or malicious config value.
+MIN_LEVEL_DIM = 8
+MAX_LEVEL_DIM = 50
+
 
 class GameManager:
     def __init__(self, config: Dict[str, Any]) -> None:
@@ -31,8 +37,7 @@ class GameManager:
         self.seed: int = config.get("seed", 42)
         self.level_max_time: int = config.get("level_max_time", 90)
         self._validate_data()
-        # TODO: validate each entry of self.levels individually
-        # (missing/negative/non-int width or height) — see to_do.txt.
+        self.levels = self._validate_levels(self.levels)
 
         self.current_level: int = 0
         self.score: int = 0
@@ -216,6 +221,55 @@ class GameManager:
         except (TypeError, ValueError) as exc:
             print(f"Invalid value {value!r} ({exc}), using default: {default}")
             return default
+
+    @staticmethod
+    def _validate_levels(levels: List[Dict[str, int]]) -> List[Dict[str, int]]:
+        """
+        Clamp every level's width/height into [MIN_LEVEL_DIM, MAX_LEVEL_DIM].
+
+        Missing or non-numeric values fall back to 20; numeric values
+        outside the allowed range are clipped to the nearest bound
+        instead of being discarded outright, so a config asking for an
+        oversized maze still gets *a* maze, just capped to a sane size
+        (spec V.3: "clamp to safe defaults... and continue").
+        """
+        validated = []
+        for index, level in enumerate(levels):
+            width = GameManager._clamp_dimension(
+                level.get("width"), index, "width"
+            )
+            height = GameManager._clamp_dimension(
+                level.get("height"), index, "height"
+            )
+            validated.append({"width": width, "height": height})
+        return validated
+
+    @staticmethod
+    def _clamp_dimension(value: Any, index: int, label: str) -> int:
+        """
+        Cast one width/height value to int and clip it into range.
+        """
+        try:
+            casted = int(value)
+        except (TypeError, ValueError):
+            print(
+                f"Invalid {label} for level {index} ({value!r}), "
+                f"using default: 20"
+            )
+            return 20
+        if casted < MIN_LEVEL_DIM:
+            print(
+                f"Level {index} {label}={casted} too small, "
+                f"clamped to {MIN_LEVEL_DIM}"
+            )
+            return MIN_LEVEL_DIM
+        if casted > MAX_LEVEL_DIM:
+            print(
+                f"Level {index} {label}={casted} too large, "
+                f"clamped to {MAX_LEVEL_DIM}"
+            )
+            return MAX_LEVEL_DIM
+        return casted
 
     def _create_ghosts(self, player: Player) -> List[Ghost]:
         """
