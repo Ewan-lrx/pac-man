@@ -23,7 +23,6 @@ class PlayingState(GameState):
         """
         Start a fresh game from `config` (the parsed config dict).
         """
-
         self.config = config
         self.gm = GameManager(config)
         self.level_clock = LevelClock(self.gm.level_max_time)
@@ -47,7 +46,6 @@ class PlayingState(GameState):
         """
         self.level_clock.tick(dt)
         if self.level_clock.is_expired():
-            # Spec VI.7 leaves the choice up to us: time out ends the game.
             from .GameOverState import GameOverState
             return GameOverState(self.gm.score, self.config)
         self._ghost_accumulator += dt
