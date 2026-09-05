@@ -5,6 +5,7 @@ from ...game_loop.LevelClock import LevelClock
 from ...game_manager.GameManager import GameManager
 from ...entities.pacgums.super_pacgum import SuperPacgum
 from ...maze.Maze import WALL_E, WALL_N, WALL_S, WALL_W
+from ...cheats.Cheats import Cheats
 
 CELL_SIZE = 24
 GHOST_TICK = 0.2
@@ -27,11 +28,15 @@ class PlayingState(GameState):
         self.gm = GameManager(config)
         self.level_clock = LevelClock(self.gm.level_max_time)
         self._ghost_accumulator = 0.0
+        self.cheats = Cheats()
 
     def handle_key(self, key: str) -> Optional[GameState]:
         """
-        Move the player, or open the pause menu on ESCAPE.
+        Move the player, toggle a cheat, or open the pause menu on ESCAPE.
         """
+        if key == "F":
+            self.cheats.freeze = not self.cheats.freeze
+            return None
         if key == "ESCAPE":
             from .PauseState import PauseState
             return PauseState(self)
@@ -48,6 +53,14 @@ class PlayingState(GameState):
         if self.level_clock.is_expired():
             from .GameOverState import GameOverState
             return GameOverState(self.gm.score, self.config)
+
+        if self.cheats.freeze:
+            # Ghosts don't tick, and dt is discarded rather than
+            # accumulated, so un-freezing doesn't trigger a burst of
+            # catch-up ticks all at once.
+            self._ghost_accumulator = 0.0
+            return None
+
         self._ghost_accumulator += dt
         while self._ghost_accumulator >= GHOST_TICK:
             self._ghost_accumulator -= GHOST_TICK
@@ -139,5 +152,7 @@ class PlayingState(GameState):
             f"Lives: {self.gm.player.lives}   "
             f"Time: {int(self.level_clock.remaining)}"
         )
+        if self.cheats.freeze:
+            text += "   [FREEZE]"
         label = font.render(text, False, (255, 255, 255))
         surface.blit(label, (5, 5))

@@ -23,6 +23,7 @@ _KEY_MAP = {
     pygame.K_RETURN: "ENTER",
     pygame.K_ESCAPE: "ESCAPE",
     pygame.K_SPACE: "SPACE",
+    pygame.K_f: "F",  # cheat: toggle ghost freeze
 }
 
 
