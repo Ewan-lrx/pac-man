@@ -33,6 +33,7 @@ class GameManager:
         self._validate_data()
         # TODO: validate each entry of self.levels individually
         # (missing/negative/non-int width or height) — see to_do.txt.
+
         self.current_level: int = 0
         self.score: int = 0
         self.maze: Maze
@@ -41,6 +42,7 @@ class GameManager:
         # Declared (not assigned) here: always set by _load_level below,
         # or __init__ never completes (the exception propagates).
         self.player: Player
+
         self._load_level(self.current_level)
 
     def _load_level(self, index: int) -> None:
@@ -107,11 +109,17 @@ class GameManager:
         Advance every ghost by one cell and resolve any collision.
         Meant to be called by the game loop on a fixed timer, independent
         of player input (ghosts move on their own between key presses).
+        Ghosts are moved one at a time, each one avoiding every other
+        ghost's current cell (including those already moved this same
+        tick), which prevents two ghosts from ever landing on the same
+        cell and getting permanently stuck moving in lockstep.
         Returns "game_over" if this caused the player to lose their last
         life, None otherwise.
         """
         for ghost in self.ghosts:
-            ghost.move()
+            other_positions = {g.cur_pos for g in self.ghosts
+                               if g is not ghost}
+            ghost.move(other_positions)
         return self._resolve_ghost_collisions()
 
     def _resolve_ghost_collisions(self) -> Optional[str]:

@@ -1,9 +1,10 @@
 import math
 import random
-from typing import Tuple
-
+from typing import AbstractSet, Dict, FrozenSet, Tuple
 from ..player.Player import Player
 from ...maze.Maze import Maze
+
+_NO_BLOCKED: FrozenSet[Tuple[int, int]] = frozenset()
 
 
 class Ghost:
@@ -39,46 +40,71 @@ class Ghost:
         x, y = pos
         return math.hypot(x - px, y - py)
 
-    def _runaway(self) -> Tuple[int, int]:
+    def _candidate_moves(
+        self, blocked: AbstractSet[Tuple[int, int]]
+    ) -> Dict[str, Tuple[int, int]]:
+        """
+        Reachable neighbor cells, excluding ones another ghost occupies.
+        Falls back to the unfiltered list if every neighbor is currently
+        blocked by another ghost (rare, but better than freezing solid).
+        This is what actually prevents two ghosts from ever choosing the
+        same target cell — without it, two ghosts landing on the same
+        cell compute the exact same deterministic move forever after
+        (same position + same player + same maze = same result), and
+        stay permanently stuck together.
+        """
+        moves = self.maze.neighbors(*self.cur_pos)
+        filtered = {d: pos for d, pos in moves.items() if pos not in blocked}
+        return filtered if filtered else moves
+
+    def _runaway(self, blocked: AbstractSet[Tuple[int, int]]
+                 ) -> Tuple[int, int]:
         """
         Move to the neighbor farthest from the player.
         Used while the ghost is vulnerable (e.g. after the player ate
         a super-pacgum).
         """
-        moves = self.maze.neighbors(*self.cur_pos)
+        moves = self._candidate_moves(blocked)
         if not moves:
             return self.cur_pos
         self.cur_pos = max(moves.values(), key=self._distance_to_player)
         return self.cur_pos
 
-    def _aggressive_move(self) -> Tuple[int, int]:
+    def _aggressive_move(self, blocked: AbstractSet[Tuple[int, int]]
+                         ) -> Tuple[int, int]:
         """
         Move to the neighbor closest to the player.
         """
-        moves = self.maze.neighbors(*self.cur_pos)
+        moves = self._candidate_moves(blocked)
         if not moves:
             return self.cur_pos
         self.cur_pos = min(moves.values(), key=self._distance_to_player)
         return self.cur_pos
 
-    def _random_move(self) -> Tuple[int, int]:
+    def _random_move(self, blocked: AbstractSet[Tuple[int, int]]
+                     ) -> Tuple[int, int]:
         """
         Move to a random reachable neighbor.
         """
-        moves = self.maze.neighbors(*self.cur_pos)
+        moves = self._candidate_moves(blocked)
         if not moves:
             return self.cur_pos
         self.cur_pos = random.choice(list(moves.values()))
         return self.cur_pos
 
-    def move(self) -> Tuple[int, int]:
+    def move(self, blocked: AbstractSet[Tuple[int, int]] = _NO_BLOCKED
+             ) -> Tuple[int, int]:
         """
         Advance the ghost by one cell according to its current state.
+        Args:
+            blocked: cells currently occupied by other ghosts, to avoid
+                landing on top of them (see `_candidate_moves`).
+
         Priority: flee if vulnerable, otherwise chase if aggressive,
         otherwise wander randomly.
         """
         if self.is_vulnerable:
-            return self._runaway()
+            return self._runaway(blocked)
         if self.aggressive:
-            return self._aggressive_move()
-        return self._random_move()
+            return self._aggressive_move(blocked)
+        return self._random_move(blocked)
