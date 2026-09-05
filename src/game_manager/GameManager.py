@@ -74,7 +74,10 @@ class GameManager:
             )
             # Carry over remaining lives across levels (spec VI.7); only
             # the very first call (from __init__) has no prior player yet.
-            carried_lives = self.player.lives if hasattr(self, "player") else self.lives
+            if hasattr(self, "player"):
+                carried_lives = self.player.lives
+            else:
+                carried_lives = self.lives
             self.player = Player(spawn, lives=carried_lives)
             self.ghosts = self._create_ghosts(self.player)
             self.pacgums = self._create_gums()
