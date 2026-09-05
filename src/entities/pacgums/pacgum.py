@@ -1,5 +1,6 @@
 from typing import Tuple
 
+
 class Pacgum:
     def __init__(self, pos: Tuple[int, int]) -> None:
         self.pos = pos

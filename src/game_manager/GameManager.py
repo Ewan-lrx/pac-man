@@ -1,43 +1,38 @@
-"""Game manager: orchestrates maze generation, entities and game state."""
-
 from typing import Any, Callable, Dict, List, Optional
-
 from mazegenerator import MazeGenerator
-
 from ..maze.Maze import Maze
 from ..entities.player.Player import Player
 from ..entities.ghost.Ghost import Ghost
 from ..entities.pacgums.pacgum import Pacgum
 from ..entities.pacgums.super_pacgum import SuperPacgum
 
-Gum = Any  # Pacgum | SuperPacgum | None, kept loose to avoid an import cycle
+Gum = Any
 
 
 class GameManager:
-    """Owns the current level's maze, entities and score."""
-
     def __init__(self, config: Dict[str, Any]) -> None:
-        """Build the game state from a parsed config dict.
-
+        """
+        Build the game state from a parsed config dict.
         Every value is validated and clamped to a safe default instead
         of raising, so a malformed config never crashes the program
         (spec V.3: "clamp to safe defaults, log a clear message, and
         continue").
         """
-        self.highscore_file: str = config.get("highscore_filename", "highscore")
+        self.highscore_file: str = config.get("highscore_filename",
+                                              "highscore")
         self.lives: int = config.get("lives", 3)
         self.levels: List[Dict[str, int]] = config.get(
             "level", [{"width": 20, "height": 20}]
         )
         self.pacgum_points: int = config.get("points_per_pacgum", 10)
-        self.super_pacgum_points: int = config.get("points_per_super_pacgum", 50)
+        self.super_pacgum_points: int = config.get("points_per_super_pacgum",
+                                                   50)
         self.ghost_points: int = config.get("points_per_ghost", 200)
         self.seed: int = config.get("seed", 42)
         self.level_max_time: int = config.get("level_max_time", 90)
         self._validate_data()
         # TODO: validate each entry of self.levels individually
         # (missing/negative/non-int width or height) — see to_do.txt.
-
         self.current_level: int = 0
         self.score: int = 0
         self.maze: Maze
@@ -46,16 +41,11 @@ class GameManager:
         # Declared (not assigned) here: always set by _load_level below,
         # or __init__ never completes (the exception propagates).
         self.player: Player
-
         self._load_level(self.current_level)
 
-    # ------------------------------------------------------------------
-    # Level loading
-    # ------------------------------------------------------------------
-
     def _load_level(self, index: int) -> None:
-        """Generate the maze for level `index` and (re)populate entities.
-
+        """
+        Generate the maze for level `index` and (re)populate entities.
         Levels after the first always use a fresh random seed (seed=0),
         so the maze is only ever generated when the player actually
         reaches that level, matching the "each subsequent level is a
@@ -71,26 +61,20 @@ class GameManager:
                 perfect=False,
                 seed=level_seed,
             )
-            self.maze = Maze(maze_gen.maze)  # public .maze property, never ._maze
-
+            self.maze = Maze(maze_gen.maze)
             spawn = self.maze.find_open_cell_near(
                 self.maze.width // 2, self.maze.height // 2
             )
             self.player = Player(spawn, lives=self.lives)
-
             self.ghosts = self._create_ghosts(self.player)
             self.pacgums = self._create_gums()
         except Exception as exc:
             print(f"ERROR: unable to load level {index}: {exc}")
             raise
 
-    # ------------------------------------------------------------------
-    # Player actions (called by the future game loop / UI layer)
-    # ------------------------------------------------------------------
-
     def move_player(self, direction: str) -> str:
-        """Advance the player one cell and resolve all resulting collisions.
-
+        """
+        Advance the player one cell and resolve all resulting collisions.
         This is the single entry point the UI layer should call on every
         directional key press. Returns a short status for it to react to:
             "blocked"        - a wall stopped the move, nothing happened
@@ -100,27 +84,27 @@ class GameManager:
         """
         if not self.player.move(direction, self.maze):
             return "blocked"
-
         x, y = self.player.cur_pos
         gum = self.pacgums[y][x]
         if gum is not None:
             is_super = isinstance(gum, SuperPacgum)
-            self.score += self.super_pacgum_points if is_super else self.pacgum_points
+            if is_super:
+                self.score += self.super_pacgum_points
+            else:
+                self.score += self.pacgum_points
             if is_super:
                 for ghost in self.ghosts:
                     ghost.is_vulnerable = True
             self.pacgums[y][x] = None
-
         if self._resolve_ghost_collisions() == "game_over":
             return "game_over"
-
         if all(cell is None for row in self.pacgums for cell in row):
             return "level_complete"
         return "moved"
 
     def tick_ghosts(self) -> Optional[str]:
-        """Advance every ghost by one cell and resolve any collision.
-
+        """
+        Advance every ghost by one cell and resolve any collision.
         Meant to be called by the game loop on a fixed timer, independent
         of player input (ghosts move on their own between key presses).
         Returns "game_over" if this caused the player to lose their last
@@ -131,8 +115,8 @@ class GameManager:
         return self._resolve_ghost_collisions()
 
     def _resolve_ghost_collisions(self) -> Optional[str]:
-        """Check every ghost against the player's current cell.
-
+        """
+        Check every ghost against the player's current cell.
         A vulnerable ghost touching the player is eaten (score + instant
         respawn at its corner); a normal ghost costs the player a life.
         Shared by `move_player` and `tick_ghosts` so both trigger the
@@ -152,12 +136,10 @@ class GameManager:
                 return "game_over"
         return None
 
-    # ------------------------------------------------------------------
-    # Validation
-    # ------------------------------------------------------------------
-
     def _validate_data(self) -> None:
-        """Clamp every config value to a safe default when invalid."""
+        """
+        Clamp every config value to a safe default when invalid.
+        """
         self.highscore_file = self._safe_str(
             self.highscore_file, "highscore", lambda v: bool(v)
         )
@@ -165,20 +147,23 @@ class GameManager:
         if not self.levels:
             print("Invalid levels, switching to default: width 20, height 20")
             self.levels = [{"width": 20, "height": 20}]
-        self.pacgum_points = self._safe_int(self.pacgum_points, 10, lambda v: v > 0)
+        self.pacgum_points = self._safe_int(self.pacgum_points,
+                                            10, lambda v: v > 0)
         self.super_pacgum_points = self._safe_int(
             self.super_pacgum_points, 50, lambda v: v > 0
         )
-        self.ghost_points = self._safe_int(self.ghost_points, 200, lambda v: v > 0)
+        self.ghost_points = self._safe_int(self.ghost_points,
+                                           200, lambda v: v > 0)
         self.seed = self._safe_int(self.seed, 42, lambda v: v >= 0)
         self.level_max_time = self._safe_int(
             self.level_max_time, 90, lambda v: v > 0
         )
 
     @staticmethod
-    def _safe_int(value: Any, default: int, is_valid: Callable[[int], bool]) -> int:
-        """Cast `value` to int and check it with `is_valid`, else fall back.
-
+    def _safe_int(value: Any, default: int,
+                  is_valid: Callable[[int], bool]) -> int:
+        """
+        Cast `value` to int and check it with `is_valid`, else fall back.
         Catches both bad types (e.g. a string that isn't a number) and
         bad values (e.g. a negative number) in one place.
         """
@@ -192,8 +177,11 @@ class GameManager:
             return default
 
     @staticmethod
-    def _safe_str(value: Any, default: str, is_valid: Callable[[Any], bool]) -> str:
-        """Same idea as `_safe_int`, for plain values like filenames."""
+    def _safe_str(value: Any, default: str,
+                  is_valid: Callable[[Any], bool]) -> str:
+        """
+        Same idea as `_safe_int`, for plain values like filenames.
+        """
         try:
             if not is_valid(value):
                 raise ValueError(f"{value} fails validation")
@@ -202,13 +190,9 @@ class GameManager:
             print(f"Invalid value {value!r} ({exc}), using default: {default}")
             return default
 
-    # ------------------------------------------------------------------
-    # Entities creation
-    # ------------------------------------------------------------------
-
     def _create_ghosts(self, player: Player) -> List[Ghost]:
-        """Create the 4 ghosts, one per corner.
-
+        """
+        Create the 4 ghosts, one per corner.
         Top-left, top-right and bottom-left get a randomly-moving ghost;
         bottom-right gets an aggressive (player-seeking) ghost.
         """
@@ -218,24 +202,27 @@ class GameManager:
             self.maze.find_open_cell_near(0, self.maze.height - 1),
         ]
         ghosts = [
-            Ghost(pos, player, aggressive=False, maze=self.maze) for pos in corners
+            Ghost(pos, player, aggressive=False,
+                  maze=self.maze) for pos in corners
         ]
         bottom_right = self.maze.find_open_cell_near(
             self.maze.width - 1, self.maze.height - 1
         )
-        ghosts.append(Ghost(bottom_right, player, aggressive=True, maze=self.maze))
+        ghosts.append(Ghost(bottom_right, player,
+                            aggressive=True, maze=self.maze))
         return ghosts
 
     def _create_gums(self) -> List[List[Gum]]:
-        """Fill the maze with pacgums, and super-pacgums on the 4 corners.
-
+        """
+        Fill the maze with pacgums, and super-pacgums on the 4 corners.
         Blocked cells (the '42' pattern) get no gum at all.
         """
         corners = {
             self.maze.find_open_cell_near(0, 0),
             self.maze.find_open_cell_near(self.maze.width - 1, 0),
             self.maze.find_open_cell_near(0, self.maze.height - 1),
-            self.maze.find_open_cell_near(self.maze.width - 1, self.maze.height - 1),
+            self.maze.find_open_cell_near(self.maze.width - 1,
+                                          self.maze.height - 1),
         }
         grid: List[List[Gum]] = []
         for y in range(self.maze.height):
