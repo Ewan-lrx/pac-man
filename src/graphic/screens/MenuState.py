@@ -10,11 +10,16 @@ from ...game_loop.GameState import GameState
 _OPTIONS = ["Start Game", "Instructions", "Quit"]
 
 _INSTRUCTIONS = [
+    "INSTRUCTIONS:",
+    "",
     "Arrows or WASD: move",
     "ESC: pause",
     "Eat every pacgum to win the level",
     "Avoid ghosts, unless they're blue!",
     "Press ENTER to go back",
+    "",
+    "CHEATS:",
+    "f: toggle freeze ghost cheat"
 ]
 
 

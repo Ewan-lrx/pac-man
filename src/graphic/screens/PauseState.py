@@ -2,7 +2,9 @@ from typing import Any, Optional
 import pygame
 from ...game_loop.GameState import GameState
 from .PlayingState import PlayingState
-_OPTIONS = ["Resume", "Main Menu"]
+_OPTIONS = ["Resume", "Main Menu",
+            "", "Cheats",
+            "f: toggle freeze ghost"]
 
 
 class PauseState(GameState):
@@ -21,8 +23,9 @@ class PauseState(GameState):
         elif key == "ENTER":
             if _OPTIONS[self.selected] == "Resume":
                 return self.playing_state
-            from .MenuState import MenuState
-            return MenuState(self.playing_state.config)
+            elif _OPTIONS[self.selected] == "Main Menu":
+                from .MenuState import MenuState
+                return MenuState(self.playing_state.config)
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
