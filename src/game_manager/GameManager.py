@@ -67,12 +67,31 @@ class GameManager:
             spawn = self.maze.find_open_cell_near(
                 self.maze.width // 2, self.maze.height // 2
             )
-            self.player = Player(spawn, lives=self.lives)
+            # Carry over remaining lives across levels (spec VI.7); only
+            # the very first call (from __init__) has no prior player yet.
+            carried_lives = self.player.lives if hasattr(self, "player") else self.lives
+            self.player = Player(spawn, lives=carried_lives)
             self.ghosts = self._create_ghosts(self.player)
             self.pacgums = self._create_gums()
         except Exception as exc:
             print(f"ERROR: unable to load level {index}: {exc}")
             raise
+
+    def next_level(self) -> bool:
+        """
+        Advance to the next level, if any (spec VI.7: "If the player
+        completes a level, they move to the next level").
+
+        Returns True if a new level was loaded (game continues), False
+        if the player just cleared the final level (the whole game is
+        won — spec VI.2: "Wins the game when all levels are completed").
+        Score and remaining lives persist across the call.
+        """
+        if self.current_level + 1 >= len(self.levels):
+            return False
+        self.current_level += 1
+        self._load_level(self.current_level)
+        return True
 
     def move_player(self, direction: str, invu: bool) -> str:
         """

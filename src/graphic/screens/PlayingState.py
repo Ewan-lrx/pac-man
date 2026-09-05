@@ -34,6 +34,8 @@ class PlayingState(GameState):
         """
         Move the player, toggle a cheat, or open the pause menu on ESCAPE.
         """
+        if key == "N":
+            return self._advance_level()
         if key == "I":
             self.cheats.invu = not self.cheats.invu
         if key == "L":
@@ -85,6 +87,20 @@ class PlayingState(GameState):
             from .VictoryState import VictoryState
             return VictoryState(self.gm.score, self.config)
         return None
+
+    def _advance_level(self) -> Optional[GameState]:
+        """
+        Move on to the next level, or to VictoryState if that was the
+        last one. Shared by the natural "all pacgums eaten" trigger and
+        by the level-skip cheat, so both go through the exact same
+        transition logic.
+        """
+        if self.gm.next_level():
+            self.level_clock.reset()
+            self.ghost_accumulator = 0.0
+            return None
+        from .VictoryState import VictoryState
+        return VictoryState(self.gm.score, self.config)
 
     def render(self, surface: Any) -> None:
         """

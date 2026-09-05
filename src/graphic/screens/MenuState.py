@@ -19,6 +19,7 @@ _INSTRUCTIONS = [
     "T: pause/unpause the timer",
     "L: +1 player life",
     "I: toggle invulnerability",
+    "N: Skip the current level",
 ]
 
 

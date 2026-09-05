@@ -7,7 +7,8 @@ _OPTIONS = ["Resume", "Main Menu",
             "F: toggle ghost freeze",
             "T: pause/unpause the timer",
             "L: add 1 life to the player",
-            "I: toggle invulnerability",]
+            "I: toggle invulnerability",
+            "N: skip the current level",]
 
 
 class PauseState(GameState):
@@ -32,8 +33,6 @@ class PauseState(GameState):
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
-        # dt is intentionally never forwarded to playing_state: the game
-        # is frozen while paused.
         return None
 
     def render(self, surface: Any) -> None:
