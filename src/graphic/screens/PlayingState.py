@@ -169,9 +169,14 @@ class PlayingState(GameState):
         text = (
             f"Score: {self.gm.score}   "
             f"Lives: {self.gm.player.lives}   "
-            f"Time: {int(self.level_clock.remaining)}"
+            f"Time: {int(self.level_clock.remaining)}   "
+            f"Current Level: {self.gm.current_level}"
         )
         if self.cheats.freeze:
             text += "   [FREEZE]"
+        if self.cheats.invu:
+            text += "   [INVULNERABLE]"
+        if self.cheats.stop_time:
+            text += "   [TIME PAUSED]"
         label = font.render(text, False, (255, 255, 255))
         surface.blit(label, (5, 5))
