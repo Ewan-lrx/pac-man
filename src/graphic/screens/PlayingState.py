@@ -84,8 +84,7 @@ class PlayingState(GameState):
             from .GameOverState import GameOverState
             return GameOverState(self.gm.score, self.config)
         if status == "level_complete":
-            from .VictoryState import VictoryState
-            return VictoryState(self.gm.score, self.config)
+            self._advance_level()
         return None
 
     def _advance_level(self) -> Optional[GameState]:
