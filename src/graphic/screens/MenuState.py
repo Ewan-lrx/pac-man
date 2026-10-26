@@ -1,9 +1,9 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import pygame
 from ...game_loop.GameState import GameState
+from ...game_score.GameScore import GameScore, score_path_from_config
 
-# TODO: add "View Highscores" once the highscore module exists (spec V.5).
-_OPTIONS = ["Start Game", "Instructions", "Quit"]
+_OPTIONS = ["Start Game", "Highscores", "Instructions", "Quit"]
 
 _INSTRUCTIONS = [
     "INSTRUCTIONS:",
@@ -31,11 +31,14 @@ class MenuState(GameState):
         self.config = config
         self.selected = 0
         self.show_instructions = False
+        self.show_highscores = False
+        self.scores: List[Dict[str, Any]] = []
 
     def handle_key(self, key: str) -> Optional[GameState]:
-        if self.show_instructions:
+        if self.show_instructions or self.show_highscores:
             if key in ("ENTER", "ESCAPE"):
                 self.show_instructions = False
+                self.show_highscores = False
             return None
 
         if key == "UP":
@@ -47,7 +50,11 @@ class MenuState(GameState):
             if choice == "Start Game":
                 from .PlayingState import PlayingState
                 return PlayingState(self.config)
-            if choice == "Instructions":
+            if choice == "Highscores":
+                path = score_path_from_config(self.config)
+                self.scores = GameScore(path).scores
+                self.show_highscores = True
+            elif choice == "Instructions":
                 self.show_instructions = True
             elif choice == "Quit":
                 raise SystemExit
@@ -66,6 +73,10 @@ class MenuState(GameState):
                 surface.blit(label, (20, 20 + i * 26))
             return
 
+        if self.show_highscores:
+            self._render_highscores(surface, font)
+            return
+
         title_font = pygame.font.SysFont(None, 40)
         title = title_font.render("PAC-MAN", False, (255, 255, 0))
         surface.blit(title, (20, 20))
@@ -74,3 +85,19 @@ class MenuState(GameState):
             color = (255, 255, 0) if i == self.selected else (200, 200, 200)
             label = font.render(option, False, color)
             surface.blit(label, (20, 80 + i * 32))
+
+    def _render_highscores(self, surface: Any, font: Any) -> None:
+        """
+        Draw the top 10 as "1. Name - 1110 pts" (spec VI.8).
+        """
+        lines = ["HIGHSCORES:", ""]
+        if self.scores:
+            for rank, entry in enumerate(self.scores, start=1):
+                lines.append(f"{rank}. {entry['name']} - {entry['score']} pts")
+        else:
+            lines.append("No scores yet, go set one!")
+        lines += ["", "Press ENTER to go back"]
+        for i, line in enumerate(lines):
+            color = (255, 255, 0) if i == 0 else (255, 255, 255)
+            label = font.render(line, False, color)
+            surface.blit(label, (20, 20 + i * 26))

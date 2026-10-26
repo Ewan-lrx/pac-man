@@ -2,10 +2,6 @@ from typing import Any, Dict, Optional
 import pygame
 from ...game_loop.GameState import GameState
 
-# TODO: once the highscore module exists, this is where the player
-# should be prompted to enter their name (spec V.5 / VI.7) before
-# going back to the menu, instead of returning there directly.
-
 
 class GameOverState(GameState):
     def __init__(self, score: int, config: Dict[str, Any]) -> None:
@@ -19,8 +15,8 @@ class GameOverState(GameState):
 
     def handle_key(self, key: str) -> Optional[GameState]:
         if key == "ENTER":
-            from .MenuState import MenuState
-            return MenuState(self.config)
+            from .EnterNameState import EnterNameState
+            return EnterNameState(self.score, self.config, "GAME OVER")
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
@@ -30,7 +26,7 @@ class GameOverState(GameState):
         surface.fill((25, 0, 0))
         font = pygame.font.SysFont(None, 32)
         lines = ["GAME OVER", f"Final score: {self.score}",
-                 "Press ENTER for the menu"]
+                 "Press ENTER to save your score"]
         for i, line in enumerate(lines):
             label = font.render(line, False, (255, 255, 255))
             surface.blit(label, (20, 60 + i * 36))

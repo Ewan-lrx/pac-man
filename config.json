@@ -1,7 +1,7 @@
 # PAC-MAN CONFIG FILE
 
 {
-	"highscore_filename": "highscore",
+	"highscore_filename": "highscore.json",
 	"level": [
 		{
 			"width": 20,
@@ -20,12 +20,12 @@
                         "height": 15
                 },
 		{
-                        "width": 300,
+                        "width": 50,
                         "height": 15
                 },
 		{
                         "width": 30,
-                        "height": 150
+                        "height": 50
                 },
 		{
                         "width": 50,
@@ -36,12 +36,12 @@
                         "height": 27
                 },
 		{
-                        "width": 60,
-                        "height": 70
+                        "width": 50,
+                        "height": 50
                 },
 		{
-                        "width": 120,
-                        "height": 120
+                        "width": 50,
+                        "height": 50
                 }
 	],
 	"lives": 3,

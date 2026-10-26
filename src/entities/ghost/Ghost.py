@@ -31,6 +31,29 @@ class Ghost:
         self.aggressive = aggressive
         self.maze = maze
         self.is_vulnerable = False
+        self.is_eaten = False
+        self.respawn_remaining = 0.0
+
+    def eat(self, delay: float) -> None:
+        """
+        Take the ghost off the board for `delay` seconds (spec VI.3:
+        "respawn to their corner after a while when eaten"). While
+        eaten it isn't drawn, doesn't move and can't touch the player.
+        """
+        self.is_eaten = True
+        self.is_vulnerable = False
+        self.respawn_remaining = delay
+        self.cur_pos = self.start_pos
+
+    def respawn(self) -> None:
+        """
+        Put the ghost back on the board, at its corner, as a normal
+        (non-edible) ghost.
+        """
+        self.is_eaten = False
+        self.is_vulnerable = False
+        self.respawn_remaining = 0.0
+        self.cur_pos = self.start_pos
 
     def _distance_to_player(self, pos: Tuple[int, int]) -> float:
         """
@@ -45,17 +68,14 @@ class Ghost:
     ) -> Dict[str, Tuple[int, int]]:
         """
         Reachable neighbor cells, excluding ones another ghost occupies.
-        Falls back to the unfiltered list if every neighbor is currently
-        blocked by another ghost (rare, but better than freezing solid).
-        This is what actually prevents two ghosts from ever choosing the
-        same target cell — without it, two ghosts landing on the same
-        cell compute the exact same deterministic move forever after
-        (same position + same player + same maze = same result), and
-        stay permanently stuck together.
+        If every exit is taken (e.g. a dead end whose only way out has
+        just been entered by another ghost), the list is empty and the
+        ghost simply waits one tick where it is: waiting is harmless,
+        whereas landing on another ghost glues the two together (same
+        position + same player = same deterministic moves, forever).
         """
         moves = self.maze.neighbors(*self.cur_pos)
-        filtered = {d: pos for d, pos in moves.items() if pos not in blocked}
-        return filtered if filtered else moves
+        return {d: pos for d, pos in moves.items() if pos not in blocked}
 
     def _runaway(self, blocked: AbstractSet[Tuple[int, int]]
                  ) -> Tuple[int, int]:
@@ -101,8 +121,10 @@ class Ghost:
                 landing on top of them (see `_candidate_moves`).
 
         Priority: flee if vulnerable, otherwise chase if aggressive,
-        otherwise wander randomly.
+        otherwise wander randomly. An eaten ghost stays where it is.
         """
+        if self.is_eaten:
+            return self.cur_pos
         if self.is_vulnerable:
             return self._runaway(blocked)
         if self.aggressive:

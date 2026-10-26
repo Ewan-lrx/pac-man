@@ -1,10 +1,3 @@
-"""LevelClock: tracks the remaining time for the current level.
-
-Pure Python, with no dependency on pygame or any graphics library, so
-it can be unit-tested exactly like GameManager (no window required).
-"""
-
-
 class LevelClock:
     """Counts down from `max_time` seconds to zero."""
 

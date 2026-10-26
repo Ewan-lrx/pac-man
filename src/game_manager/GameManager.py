@@ -5,14 +5,93 @@ from ..entities.player.Player import Player
 from ..entities.ghost.Ghost import Ghost
 from ..entities.pacgums.pacgum import Pacgum
 from ..entities.pacgums.super_pacgum import SuperPacgum
+from ..game_score.GameScore import DEFAULT_SCORE_FILE
 
 Gum = Any
-
-# Sane bounds for a single level's width/height, in cells. Keeps the
-# window a reasonable size and avoids pathologically slow maze
-# generation/rendering from a mistyped or malicious config value.
 MIN_LEVEL_DIM = 8
 MAX_LEVEL_DIM = 50
+DEFAULT_LEVEL_DIM = 20
+GHOST_RESPAWN_DELAY = 5.0
+GHOST_VULNERABLE_TIME = 8.0
+
+
+def _to_int(value: Any) -> int:
+    """
+    Return `value` as an int, accepting only real integers: a JSON
+    `true`, a string like "5" or a float like 2.7 is not an integer and
+    is rejected (3.0 is accepted, it is a whole number).
+    """
+    if isinstance(value, bool):
+        raise ValueError("expected an integer, got a boolean")
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float) and value.is_integer():
+        return int(value)
+    raise ValueError("expected an integer")
+
+
+def _clamp_dimension(level: Dict[str, Any], key: str, index: int,
+                     say: Callable[[str], None]) -> int:
+    """
+    Read one width/height of a level and clip it into
+    [MIN_LEVEL_DIM, MAX_LEVEL_DIM]. Missing or non-integer values fall
+    back to DEFAULT_LEVEL_DIM; out-of-range values are clipped to the
+    nearest bound instead of being discarded, so a config asking for an
+    oversized maze still gets *a* maze, just a sane size.
+    """
+    if key not in level:
+        say(f"Missing {key} for level {index}, "
+            f"using default: {DEFAULT_LEVEL_DIM}")
+        return DEFAULT_LEVEL_DIM
+    value = level[key]
+    try:
+        casted = _to_int(value)
+    except ValueError:
+        say(f"Invalid {key} for level {index} ({repr(value)[:40]}), "
+            f"using default: {DEFAULT_LEVEL_DIM}")
+        return DEFAULT_LEVEL_DIM
+    if casted < MIN_LEVEL_DIM:
+        say(f"Level {index} {key}={casted} too small, "
+            f"clamped to {MIN_LEVEL_DIM}")
+        return MIN_LEVEL_DIM
+    if casted > MAX_LEVEL_DIM:
+        say(f"Level {index} {key}={casted} too large, "
+            f"clamped to {MAX_LEVEL_DIM}")
+        return MAX_LEVEL_DIM
+    return casted
+
+
+def validate_levels(levels: Any, quiet: bool = False) -> List[Dict[str, int]]:
+    """
+    Turn whatever the config holds under "level" into a clean list of
+    {"width", "height"} dicts, never raising (spec V.3: "clamp to safe
+    defaults, log a clear message, and continue"). Anything that is not
+    a non-empty list gives one default level; a level that is not an
+    object gets the default size. `quiet=True` silences the messages
+    (used to size the window before the game itself validates).
+    """
+    def say(message: str) -> None:
+        if not quiet:
+            print(message)
+
+    default = {"width": DEFAULT_LEVEL_DIM, "height": DEFAULT_LEVEL_DIM}
+    if not isinstance(levels, list) or not levels:
+        say(f"Invalid 'level' ({repr(levels)[:40]}): expected a non-empty "
+            f"list, using default: one {DEFAULT_LEVEL_DIM}x"
+            f"{DEFAULT_LEVEL_DIM} level")
+        return [dict(default)]
+    validated: List[Dict[str, int]] = []
+    for index, level in enumerate(levels):
+        if not isinstance(level, dict):
+            say(f"Invalid level {index} ({repr(level)[:40]}): expected an "
+                f"object with a width and a height, using default size")
+            validated.append(dict(default))
+            continue
+        validated.append({
+            "width": _clamp_dimension(level, "width", index, say),
+            "height": _clamp_dimension(level, "height", index, say),
+        })
+    return validated
 
 
 class GameManager:
@@ -24,30 +103,28 @@ class GameManager:
         (spec V.3: "clamp to safe defaults, log a clear message, and
         continue").
         """
-        self.highscore_file: str = config.get("highscore_filename",
-                                              "highscore")
-        self.lives: int = config.get("lives", 3)
-        self.levels: List[Dict[str, int]] = config.get(
-            "level", [{"width": 20, "height": 20}]
+        self.highscore_file: str = self._get(config, "highscore_filename",
+                                             DEFAULT_SCORE_FILE)
+        self.lives: int = self._get(config, "lives", 3)
+        self.levels: List[Dict[str, int]] = self._get(
+            config, "level",
+            [{"width": DEFAULT_LEVEL_DIM, "height": DEFAULT_LEVEL_DIM}]
         )
-        self.pacgum_points: int = config.get("points_per_pacgum", 10)
-        self.super_pacgum_points: int = config.get("points_per_super_pacgum",
-                                                   50)
-        self.ghost_points: int = config.get("points_per_ghost", 200)
-        self.seed: int = config.get("seed", 42)
-        self.level_max_time: int = config.get("level_max_time", 90)
+        self.pacgum_points: int = self._get(config, "points_per_pacgum", 10)
+        self.super_pacgum_points: int = self._get(
+            config, "points_per_super_pacgum", 50)
+        self.ghost_points: int = self._get(config, "points_per_ghost", 200)
+        self.seed: int = self._get(config, "seed", 42)
+        self.level_max_time: int = self._get(config, "level_max_time", 90)
         self._validate_data()
-        self.levels = self._validate_levels(self.levels)
-
+        self.levels = validate_levels(self.levels)
         self.current_level: int = 0
         self.score: int = 0
         self.maze: Maze
         self.pacgums: List[List[Gum]] = []
         self.ghosts: List[Ghost] = []
-        # Declared (not assigned) here: always set by _load_level below,
-        # or __init__ never completes (the exception propagates).
+        self.vulnerable_remaining = 0.0
         self.player: Player
-
         self._load_level(self.current_level)
 
     def _load_level(self, index: int) -> None:
@@ -72,14 +149,13 @@ class GameManager:
             spawn = self.maze.find_open_cell_near(
                 self.maze.width // 2, self.maze.height // 2
             )
-            # Carry over remaining lives across levels (spec VI.7); only
-            # the very first call (from __init__) has no prior player yet.
             if hasattr(self, "player"):
                 carried_lives = self.player.lives
             else:
                 carried_lives = self.lives
             self.player = Player(spawn, lives=carried_lives)
             self.ghosts = self._create_ghosts(self.player)
+            self.vulnerable_remaining = 0.0
             self.pacgums = self._create_gums()
         except Exception as exc:
             print(f"ERROR: unable to load level {index}: {exc}")
@@ -122,8 +198,7 @@ class GameManager:
             else:
                 self.score += self.pacgum_points
             if is_super:
-                for ghost in self.ghosts:
-                    ghost.is_vulnerable = True
+                self._make_ghosts_vulnerable()
             self.pacgums[y][x] = None
         if self._resolve_ghost_collisions(invu) == "game_over":
             return "game_over"
@@ -144,44 +219,101 @@ class GameManager:
         life, None otherwise.
         """
         for ghost in self.ghosts:
+            if ghost.is_eaten:
+                continue
             other_positions = {g.cur_pos for g in self.ghosts
-                               if g is not ghost}
+                               if g is not ghost and not g.is_eaten}
             ghost.move(other_positions)
         return self._resolve_ghost_collisions(invu)
+
+    def update_timers(self, dt: float) -> None:
+        """
+        Advance the two ghost timers by `dt` seconds. Called every frame
+        by the game loop (not on the ghost tick), so the durations are
+        real seconds whatever the frame rate.
+          - vulnerability: when it runs out, ghosts turn normal again;
+          - respawn: an eaten ghost comes back to its corner once its
+            delay is over AND the corner is free.
+        """
+        if self.vulnerable_remaining > 0:
+            self.vulnerable_remaining = max(
+                0.0, self.vulnerable_remaining - dt)
+            if self.vulnerable_remaining == 0:
+                for ghost in self.ghosts:
+                    ghost.is_vulnerable = False
+        for ghost in self.ghosts:
+            if not ghost.is_eaten:
+                continue
+            ghost.respawn_remaining = max(
+                0.0, ghost.respawn_remaining - dt)
+            if ghost.respawn_remaining == 0 and self._corner_is_free(ghost):
+                ghost.respawn()
+
+    def _make_ghosts_vulnerable(self) -> None:
+        """
+        Make every ghost still on the board edible, and (re)start the
+        vulnerability countdown. Eaten ghosts are skipped: they come
+        back as normal ghosts.
+        """
+        for ghost in self.ghosts:
+            if not ghost.is_eaten:
+                ghost.is_vulnerable = True
+        self.vulnerable_remaining = GHOST_VULNERABLE_TIME
+
+    def _corner_is_free(self, ghost: Ghost) -> bool:
+        """
+        True if nobody stands on `ghost`'s home corner. Respawning on
+        top of the player would cost them a life for nothing, and on top
+        of another ghost would glue the two together (same position +
+        same player = same deterministic moves, forever).
+        """
+        if self.player.cur_pos == ghost.start_pos:
+            return False
+        return all(other.is_eaten or other.cur_pos != ghost.start_pos
+                   for other in self.ghosts if other is not ghost)
 
     def _resolve_ghost_collisions(self, invu: bool) -> Optional[str]:
         """
         Check every ghost against the player's current cell.
-        A vulnerable ghost touching the player is eaten (score + instant
-        respawn at its corner); a normal ghost costs the player a life.
+        A vulnerable ghost touching the player is eaten (score, then it
+        leaves the board until `update_timers` respawns it); a normal
+        ghost costs the player a life.
         Shared by `move_player` and `tick_ghosts` so both trigger the
         exact same rules.
         """
         for ghost in self.ghosts:
-            if ghost.cur_pos != self.player.cur_pos:
+            if ghost.is_eaten or ghost.cur_pos != self.player.cur_pos:
                 continue
             if ghost.is_vulnerable:
                 self.score += self.ghost_points
-                ghost.is_vulnerable = False
-                # TODO: respawn after a delay (5-10s) instead of instantly,
-                # once PlayingState's clock exposes a per-ghost timer
-                # (spec VI.3).
-                ghost.cur_pos = ghost.start_pos
+                ghost.eat(GHOST_RESPAWN_DELAY)
             elif not invu and not self.player.lose_life():
                 return "game_over"
         return None
+
+    @staticmethod
+    def _get(config: Dict[str, Any], key: str, default: Any) -> Any:
+        """
+        Read `key` from the config, or the default (with a message) if
+        it is missing.
+        """
+        if key not in config:
+            print(f"Missing key '{key}', using default: {default}")
+            return default
+        return config[key]
 
     def _validate_data(self) -> None:
         """
         Clamp every config value to a safe default when invalid.
         """
-        self.highscore_file = self._safe_str(
-            self.highscore_file, "highscore", lambda v: bool(v)
-        )
+        name = self.highscore_file
+        if isinstance(name, str) and name.strip():
+            self.highscore_file = name.strip()
+        else:
+            print(f"Invalid value {name!r} (expected a file name), "
+                  f"using default: {DEFAULT_SCORE_FILE}")
+            self.highscore_file = DEFAULT_SCORE_FILE
         self.lives = self._safe_int(self.lives, 3, lambda v: v > 0)
-        if not self.levels:
-            print("Invalid levels, switching to default: width 20, height 20")
-            self.levels = [{"width": 20, "height": 20}]
         self.pacgum_points = self._safe_int(self.pacgum_points,
                                             10, lambda v: v > 0)
         self.super_pacgum_points = self._safe_int(
@@ -198,81 +330,19 @@ class GameManager:
     def _safe_int(value: Any, default: int,
                   is_valid: Callable[[int], bool]) -> int:
         """
-        Cast `value` to int and check it with `is_valid`, else fall back.
-        Catches both bad types (e.g. a string that isn't a number) and
-        bad values (e.g. a negative number) in one place.
+        Check that `value` is an integer accepted by `is_valid`, else
+        fall back to `default` with a message. Catches both bad types
+        (string, boolean, 2.7...) and bad values (zero, negative...).
         """
         try:
-            casted = int(value)
+            casted = _to_int(value)
             if not is_valid(casted):
-                raise ValueError(f"{value} fails validation")
+                raise ValueError(f"{casted} is out of the allowed range")
             return casted
-        except (TypeError, ValueError) as exc:
-            print(f"Invalid value {value!r} ({exc}), using default: {default}")
+        except ValueError as exc:
+            print(f"Invalid value {repr(value)[:40]} ({exc}), "
+                  f"using default: {default}")
             return default
-
-    @staticmethod
-    def _safe_str(value: Any, default: str,
-                  is_valid: Callable[[Any], bool]) -> str:
-        """
-        Same idea as `_safe_int`, for plain values like filenames.
-        """
-        try:
-            if not is_valid(value):
-                raise ValueError(f"{value} fails validation")
-            return str(value)
-        except (TypeError, ValueError) as exc:
-            print(f"Invalid value {value!r} ({exc}), using default: {default}")
-            return default
-
-    @staticmethod
-    def _validate_levels(levels: List[Dict[str, int]]) -> List[Dict[str, int]]:
-        """
-        Clamp every level's width/height into [MIN_LEVEL_DIM, MAX_LEVEL_DIM].
-
-        Missing or non-numeric values fall back to 20; numeric values
-        outside the allowed range are clipped to the nearest bound
-        instead of being discarded outright, so a config asking for an
-        oversized maze still gets *a* maze, just capped to a sane size
-        (spec V.3: "clamp to safe defaults... and continue").
-        """
-        validated = []
-        for index, level in enumerate(levels):
-            width = GameManager._clamp_dimension(
-                level.get("width"), index, "width"
-            )
-            height = GameManager._clamp_dimension(
-                level.get("height"), index, "height"
-            )
-            validated.append({"width": width, "height": height})
-        return validated
-
-    @staticmethod
-    def _clamp_dimension(value: Any, index: int, label: str) -> int:
-        """
-        Cast one width/height value to int and clip it into range.
-        """
-        try:
-            casted = int(value)
-        except (TypeError, ValueError):
-            print(
-                f"Invalid {label} for level {index} ({value!r}), "
-                f"using default: 20"
-            )
-            return 20
-        if casted < MIN_LEVEL_DIM:
-            print(
-                f"Level {index} {label}={casted} too small, "
-                f"clamped to {MIN_LEVEL_DIM}"
-            )
-            return MIN_LEVEL_DIM
-        if casted > MAX_LEVEL_DIM:
-            print(
-                f"Level {index} {label}={casted} too large, "
-                f"clamped to {MAX_LEVEL_DIM}"
-            )
-            return MAX_LEVEL_DIM
-        return casted
 
     def _create_ghosts(self, player: Player) -> List[Ghost]:
         """

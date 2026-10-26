@@ -18,6 +18,15 @@ class Engine:
         if next_state is not None:
             self.state = next_state
 
+    def on_text(self, char: str) -> None:
+        """
+        Forward a typed character to the active state, switching if
+        needed.
+        """
+        next_state = self.state.handle_text(char)
+        if next_state is not None:
+            self.state = next_state
+
     def on_frame(self, dt: float, surface: Any) -> None:
         """
         Advance and render the active state for one frame.

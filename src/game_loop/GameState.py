@@ -26,3 +26,13 @@ class GameState(ABC):
         Draw this screen onto `surface`.
         """
         raise NotImplementedError
+
+    def handle_text(self, char: str) -> Optional["GameState"]:
+        """
+        React to a typed character (ASCII letter, digit or space).
+        Ignored by default: only screens with free text input (like the
+        highscore name entry) override this. Kept separate from
+        `handle_key` because the same physical key can be a game action
+        (W = up) and a letter in a name at the same time.
+        """
+        return None

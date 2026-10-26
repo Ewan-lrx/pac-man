@@ -2,9 +2,6 @@ from typing import Any, Dict, Optional
 import pygame
 from ...game_loop.GameState import GameState
 
-# TODO: same as GameOverState — hook the highscore name entry here
-# once that module exists (spec V.5 / VI.7).
-
 
 class VictoryState(GameState):
     def __init__(self, score: int, config: Dict[str, Any]) -> None:
@@ -16,8 +13,8 @@ class VictoryState(GameState):
 
     def handle_key(self, key: str) -> Optional[GameState]:
         if key == "ENTER":
-            from .MenuState import MenuState
-            return MenuState(self.config)
+            from .EnterNameState import EnterNameState
+            return EnterNameState(self.score, self.config, "YOU WIN!")
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
@@ -27,7 +24,7 @@ class VictoryState(GameState):
         surface.fill((0, 25, 0))
         font = pygame.font.SysFont(None, 32)
         lines = ["YOU WIN!", f"Final score: {self.score}",
-                 "Press ENTER for the menu"]
+                 "Press ENTER to save your score"]
         for i, line in enumerate(lines):
             label = font.render(line, False, (255, 255, 255))
             surface.blit(label, (20, 60 + i * 36))

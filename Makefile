@@ -10,10 +10,12 @@ TEST	:= tests/
 FLAKE8  := $(VENV)/bin/flake8
 EXCLUDE	:= --extend-exclude=$(VENV),$(TEST)
 MYPY    := $(VENV)/bin/mypy
-PYINST	:= $(VENV)/bin/pyinstaller --noconsole --onefile
+PYINSTALLER := $(VENV)/bin/pyinstaller
 
 MAIN    := pac-man.py
 CONFIG	:= config.json
+NAME	:= pac-man
+BUILD	:= build/
 RELEASE	:= release/
 DIST	:= dist/
 TAR	:= pacman-release.tar.gz
@@ -150,29 +152,23 @@ lint-strict:
 	@$(MYPY) . --strict
 
 # ------------------------------------------------------------
-#  test — test the project with pytest framework
-# ------------------------------------------------------------
-
-test:
-	@$(ECHO) "$(YELLOW)>>> Running Test Suite UI...$(RESET)"
-	@$(PYTHON) -m tests
-
-# ------------------------------------------------------------
 #  package — Build package for Itch.io
 # ------------------------------------------------------------
 
 package:
+	@if [ ! -x "$(PYINSTALLER)" ]; then \
+		$(ECHO) "$(RED)>>> PyInstaller not found: run 'make install' first.$(RESET)"; \
+		exit 1; \
+	fi
+	@$(RM) $(BUILD) $(DIST) $(RELEASE) $(TAR)
 	@$(ECHO) "$(YELLOW)>>> Building standalone executable...$(RESET)"
-	@$(PYINST) $(MAIN)	
+	@$(PYINSTALLER) --onefile --noconfirm --name $(NAME) \
+		--distpath $(DIST) --workpath $(BUILD) --specpath $(BUILD) $(MAIN)
 	@$(ECHO) "$(YELLOW)>>> Preparing release folder...$(RESET)"
 	@$(MKDIR) -p $(RELEASE)
-	@$(CP) $(DIST)/pac-man $(RELEASE)
-	@$(CP) $(CONFIG) $(RELEASE)
-	@$(CP) README.md $(RELEASE)
-	@$(MKDIR) -p $(RELEASE)src/ui
-	@$(CP) -r src/ui/assets $(RELEASE)src/ui/
+	@$(CP) $(DIST)$(NAME) $(CONFIG) README.md $(RELEASE)
 	@$(ECHO) "$(YELLOW)>>> Compressing build...$(RESET)"
-	@tar -czvf $(TAR) -C $(RELEASE) .
+	@tar -czf $(TAR) -C $(RELEASE) .
 	@$(ECHO) "$(YELLOW)>>> Cleaning up...$(RESET)"
-	@$(RM) build/ $(DIST) $(RELEASE)
+	@$(RM) $(BUILD) $(DIST) $(RELEASE)
 	@$(ECHO) "$(CYAN)>>> Build complete: $(TAR) ready for Itch.io.$(RESET)"
