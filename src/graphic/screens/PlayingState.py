@@ -129,6 +129,13 @@ class PlayingState(GameState):
         return max(MIN_CELL_SIZE, min(CELL_SIZE, fit))
 
     def _render_maze(self, surface: Any, cell_size: int) -> None:
+        """
+        Draw the walls of every cell of the maze.
+
+        Args:
+            surface: the surface to draw on.
+            cell_size: size in pixels of one maze cell.
+        """
         maze = self.gm.maze
         color = (60, 60, 220)
         thickness = max(1, cell_size // 12)
@@ -158,6 +165,13 @@ class PlayingState(GameState):
                     )
 
     def _render_gums(self, surface: Any, cell_size: int) -> None:
+        """
+        Draw the remaining pacgums, super-pacgums being bigger.
+
+        Args:
+            surface: the surface to draw on.
+            cell_size: size in pixels of one maze cell.
+        """
         small = max(1, cell_size // 12)
         big = max(2, cell_size * 5 // 24)
         for row in self.gm.pacgums:
@@ -178,6 +192,13 @@ class PlayingState(GameState):
         return max(2, cell_size // 2 - max(1, cell_size // 12))
 
     def _render_player(self, surface: Any, cell_size: int) -> None:
+        """
+        Draw the player on its current cell.
+
+        Args:
+            surface: the surface to draw on.
+            cell_size: size in pixels of one maze cell.
+        """
         x, y = self.gm.player.cur_pos
         cx = x * cell_size + cell_size // 2
         cy = y * cell_size + cell_size // 2 + HUD_HEIGHT
@@ -185,6 +206,15 @@ class PlayingState(GameState):
                            self._character_radius(cell_size))
 
     def _render_ghosts(self, surface: Any, cell_size: int) -> None:
+        """
+        Draw every ghost that is on the board, blue when edible.
+
+        Eaten ghosts are skipped until they respawn.
+
+        Args:
+            surface: the surface to draw on.
+            cell_size: size in pixels of one maze cell.
+        """
         for ghost in self.gm.ghosts:
             if ghost.is_eaten:
                 continue
@@ -196,12 +226,19 @@ class PlayingState(GameState):
                                self._character_radius(cell_size))
 
     def _render_hud(self, surface: Any) -> None:
+        """
+        Draw the top line: score, lives, remaining time and level,
+        followed by the tags of the active cheats.
+
+        Args:
+            surface: the surface to draw on.
+        """
         font = pygame.font.SysFont(None, 22)
         text = (
             f"Score: {self.gm.score}   "
             f"Lives: {self.gm.player.lives}   "
             f"Time: {int(self.level_clock.remaining)}   "
-            f"Current Level: {self.gm.current_level}"
+            f"Current Level: {self.gm.current_level + 1}"
         )
         if self.cheats.freeze:
             text += "   [FREEZE]"

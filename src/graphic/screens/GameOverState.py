@@ -14,15 +14,30 @@ class GameOverState(GameState):
         self.config = config
 
     def handle_key(self, key: str) -> Optional[GameState]:
+        """
+        Go to the name entry screen when ENTER is pressed.
+
+        Returns:
+            The EnterNameState on ENTER, None for any other key.
+        """
         if key == "ENTER":
             from .EnterNameState import EnterNameState
             return EnterNameState(self.score, self.config, "GAME OVER")
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
+        """
+        Nothing evolves over time on this screen.
+
+        Returns:
+            None: the screen only changes on a key press.
+        """
         return None
 
     def render(self, surface: Any) -> None:
+        """
+        Draw the game-over message and the final score.
+        """
         surface.fill((25, 0, 0))
         font = pygame.font.SysFont(None, 32)
         lines = ["GAME OVER", f"Final score: {self.score}",

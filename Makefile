@@ -51,7 +51,7 @@ RM	:= /bin/rm -rf
 # ============================================================
 
 .PHONY: install run debug clean lint lint-strict \
-       	help test package
+       	help package
 
 # ------------------------------------------------------------
 #  Default target
@@ -70,7 +70,6 @@ help:
 	@$(ECHO) ""
 	@$(ECHO) " $(CYAN)BONUS RULES$(RESET)"
 	@$(ECHO) ""
-	@$(ECHO) "     $(CYAN)test$(RESET)         Run test suite"
 	@$(ECHO) "     $(CYAN)package$(RESET)      Build package for Itch.io"
 	@$(ECHO) ""
 
@@ -132,7 +131,7 @@ clean:
 
 lint:
 	@$(ECHO) "$(YELLOW)>>> Running flake8...$(RESET)"
-	@$(FLAKE8) . $(EXCLUDE) $(IGNORE)
+	@$(FLAKE8) . $(EXCLUDE)
 	@$(ECHO) "$(YELLOW)>>> Running mypy (standard)...$(RESET)"
 	@$(MYPY) . \
 	    --warn-return-any \
@@ -147,7 +146,7 @@ lint:
 
 lint-strict:
 	@$(ECHO) "$(YELLOW)>>> Running flake8...$(RESET)"
-	@$(FLAKE8) . $(EXCLUDE) $(IGNORE)
+	@$(FLAKE8) . $(EXCLUDE)
 	@$(ECHO) "$(YELLOW)>>> Running mypy (strict)...$(RESET)"
 	@$(MYPY) . --strict
 

@@ -35,6 +35,17 @@ class MenuState(GameState):
         self.scores: List[Dict[str, Any]] = []
 
     def handle_key(self, key: str) -> Optional[GameState]:
+        """
+        Move the selection, open a sub-screen or start the game.
+
+        UP/DOWN change the selected option and ENTER validates it. While
+        the instructions or the highscores are shown, ENTER or ESCAPE
+        goes back to the menu.
+
+        Returns:
+            A PlayingState when "Start Game" is chosen, None otherwise.
+            Choosing "Quit" raises SystemExit.
+        """
         if self.show_instructions or self.show_highscores:
             if key in ("ENTER", "ESCAPE"):
                 self.show_instructions = False
@@ -61,9 +72,18 @@ class MenuState(GameState):
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
+        """
+        Nothing evolves over time in the menu.
+
+        Returns:
+            None: the menu only changes on a key press.
+        """
         return None
 
     def render(self, surface: Any) -> None:
+        """
+        Draw the menu, the instructions or the highscores.
+        """
         surface.fill((0, 0, 0))
         font = pygame.font.SysFont(None, 26)
 

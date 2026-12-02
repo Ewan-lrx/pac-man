@@ -14,6 +14,12 @@ class ConfigError(Exception):
 
 class Parsing:
     def __init__(self, config: str) -> None:
+        """
+        Prepare the parser and the table of default values.
+
+        Args:
+            config: path of the configuration file to read.
+        """
         self.config = config
         self.default: Dict[str, Any] = {
             "highscore_filename": DEFAULT_SCORE_FILE,

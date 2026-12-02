@@ -13,6 +13,7 @@ MAX_LEVEL_DIM = 50
 DEFAULT_LEVEL_DIM = 20
 GHOST_RESPAWN_DELAY = 5.0
 GHOST_VULNERABLE_TIME = 8.0
+MIN_LEVEL_COUNT = 10
 
 
 def _to_int(value: Any) -> int:
@@ -66,9 +67,11 @@ def validate_levels(levels: Any, quiet: bool = False) -> List[Dict[str, int]]:
     Turn whatever the config holds under "level" into a clean list of
     {"width", "height"} dicts, never raising (spec V.3: "clamp to safe
     defaults, log a clear message, and continue"). Anything that is not
-    a non-empty list gives one default level; a level that is not an
-    object gets the default size. `quiet=True` silences the messages
-    (used to size the window before the game itself validates).
+    a non-empty list gives MIN_LEVEL_COUNT default levels; a level that
+    is not an object gets the default size. A list shorter than
+    MIN_LEVEL_COUNT is completed with default levels. `quiet=True`
+    silences the messages (used to size the window before the game
+    itself validates).
     """
     def say(message: str) -> None:
         if not quiet:
@@ -77,9 +80,9 @@ def validate_levels(levels: Any, quiet: bool = False) -> List[Dict[str, int]]:
     default = {"width": DEFAULT_LEVEL_DIM, "height": DEFAULT_LEVEL_DIM}
     if not isinstance(levels, list) or not levels:
         say(f"Invalid 'level' ({repr(levels)[:40]}): expected a non-empty "
-            f"list, using default: one {DEFAULT_LEVEL_DIM}x"
-            f"{DEFAULT_LEVEL_DIM} level")
-        return [dict(default)]
+            f"list, using {MIN_LEVEL_COUNT} default "
+            f"{DEFAULT_LEVEL_DIM}x{DEFAULT_LEVEL_DIM} levels")
+        return [dict(default) for _ in range(MIN_LEVEL_COUNT)]
     validated: List[Dict[str, int]] = []
     for index, level in enumerate(levels):
         if not isinstance(level, dict):
@@ -91,6 +94,11 @@ def validate_levels(levels: Any, quiet: bool = False) -> List[Dict[str, int]]:
             "width": _clamp_dimension(level, "width", index, say),
             "height": _clamp_dimension(level, "height", index, say),
         })
+    if len(validated) < MIN_LEVEL_COUNT:
+        say(f"Only {len(validated)} level(s) configured, adding default "
+            f"levels up to {MIN_LEVEL_COUNT}")
+        while len(validated) < MIN_LEVEL_COUNT:
+            validated.append(dict(default))
     return validated
 
 

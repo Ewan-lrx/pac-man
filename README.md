@@ -396,14 +396,6 @@ or image loading are used. The complete list of what is called:
 | Lines and circles (maze walls, gums, characters) | `draw.line`, `draw.circle` | built from `mlx_pixel_put` (Bresenham / midpoint circle) |
 | Text | `font.SysFont(None, n)`, `Font.render(text, False, color)` (no anti-aliasing) | `mlx_string_put` |
 
-Two conveniences have no one-call MLX counterpart and would be written by
-hand with MLX:
-
-- `Surface.set_alpha` (the dimming overlay of the pause menu) — a semi
-  transparent layer is a per-pixel colour blend in an MLX image buffer.
-- `event.unicode` (the character typed, used in the name entry) — MLX key
-  hooks give key codes, which would be translated to characters with a table.
-
 ---
 
 ## General Software Architecture
@@ -516,7 +508,7 @@ and add the documents**).
 An AI assistant (Claude, by Anthropic) was used during development as a
 pair-programming and code-review tool. By task:
 
-| Task | Parts of the project | How AI was used |
+| How AI was used |
 |---|---|---|
 | Understanding the assigned maze package |
 | Code review and debugging |

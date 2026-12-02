@@ -20,6 +20,13 @@ class PauseState(GameState):
         self.selected = 0
 
     def handle_key(self, key: str) -> Optional[GameState]:
+        """
+        Move the selection and validate it with ENTER.
+
+        Returns:
+            The paused PlayingState on "Resume", a new MenuState on
+            "Main Menu", None otherwise.
+        """
         if key == "UP":
             self.selected = (self.selected - 1) % len(_OPTIONS)
         elif key == "DOWN":
@@ -33,9 +40,18 @@ class PauseState(GameState):
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
+        """
+        Do nothing: the game is frozen while paused.
+
+        Returns:
+            None: the pause only ends on a key press.
+        """
         return None
 
     def render(self, surface: Any) -> None:
+        """
+        Draw the frozen game dimmed, with the pause options on top.
+        """
         self.playing_state.render(surface)
         overlay = pygame.Surface(surface.get_size())
         overlay.set_alpha(180)

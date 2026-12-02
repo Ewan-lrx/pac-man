@@ -12,15 +12,30 @@ class VictoryState(GameState):
         self.config = config
 
     def handle_key(self, key: str) -> Optional[GameState]:
+        """
+        Go to the name entry screen when ENTER is pressed.
+
+        Returns:
+            The EnterNameState on ENTER, None for any other key.
+        """
         if key == "ENTER":
             from .EnterNameState import EnterNameState
             return EnterNameState(self.score, self.config, "YOU WIN!")
         return None
 
     def update(self, dt: float) -> Optional[GameState]:
+        """
+        Nothing evolves over time on this screen.
+
+        Returns:
+            None: the screen only changes on a key press.
+        """
         return None
 
     def render(self, surface: Any) -> None:
+        """
+        Draw the victory message and the final score.
+        """
         surface.fill((0, 25, 0))
         font = pygame.font.SysFont(None, 32)
         lines = ["YOU WIN!", f"Final score: {self.score}",

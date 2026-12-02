@@ -55,9 +55,18 @@ class EnterNameState(GameState):
         return MenuState(self.config)
 
     def update(self, dt: float) -> Optional[GameState]:
+        """
+        Nothing evolves over time on this screen.
+
+        Returns:
+            None: the screen only changes on a key press.
+        """
         return None
 
     def render(self, surface: Any) -> None:
+        """
+        Draw the title, the final score and the name being typed.
+        """
         surface.fill((10, 10, 10))
         font = pygame.font.SysFont(None, 32)
         lines = [
