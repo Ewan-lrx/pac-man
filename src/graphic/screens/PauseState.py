@@ -50,14 +50,12 @@ class PauseState(GameState):
 
     def render(self, surface: Any) -> None:
         """
-        Draw the frozen game dimmed, with the pause options on top.
+        Draw the pause screen: a plain dark background, the title and
+        the pause options.
         """
-        self.playing_state.render(surface)
-        overlay = pygame.Surface(surface.get_size())
-        overlay.set_alpha(180)
-        overlay.fill((0, 0, 0))
-        surface.blit(overlay, (0, 0))
+        surface.fill((10, 10, 10))
         font = pygame.font.SysFont(None, 28)
+        surface.blit(font.render("PAUSE", False, (255, 255, 255)), (20, 60))
         for i, option in enumerate(_OPTIONS):
             color = (255, 255, 0) if i == self.selected else (200, 200, 200)
             label = font.render(option, False, color)

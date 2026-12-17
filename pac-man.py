@@ -44,6 +44,15 @@ def _packaged_config() -> Optional[str]:
 
 
 def main() -> None:
+    """
+    Entry point of the game.
+
+    Take the configuration file from the command line (or, for the packaged
+    build started without argument, the config.json next to the executable),
+    parse it, size the window, then run the game loop. A wrong number of
+    arguments or any error is reported as a single "ERROR: ..." line, never
+    as a traceback.
+    """
     try:
         config_file = _packaged_config()
         if config_file is None:

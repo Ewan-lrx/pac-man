@@ -63,14 +63,18 @@ clear all the levels, and enter the top 10.
 - Python **3.10 or later** and `make`
 - A desktop session (the game opens a window)
 
-Everything else (`pygame`, the maze package, `flake8`, `mypy`, `pytest`,
-`pyinstaller`) is installed by `make install` into a local `.venv`.
+- The assigned maze package, `mazegenerator-2.1.0-py3-none-any.whl`, placed
+  **at the root of the repository**, next to `requirements.txt` (it is used
+  as-is and is not modified)
+
+Everything else (`pygame`, `flake8`, `mypy`, `pytest`, `pyinstaller`) and the
+maze package are installed by `make install` into a local `.venv`.
 
 ### Makefile rules
 
 | Rule | What it does |
 |---|---|
-| `make install` | Creates `.venv` if needed and installs `requirements.txt` (including the bundled `mazegenerator-2.1.0` wheel) |
+| `make install` | Creates `.venv` if needed and installs `requirements.txt` (including the `mazegenerator-2.1.0` wheel, which must be at the root of the repository) |
 | `make run` | Runs `python3 pac-man.py config.json` inside the venv |
 | `make debug` | Same, under Python's debugger (`pdb`) |
 | `make clean` | Removes `__pycache__`, `.mypy_cache`, `.pytest_cache`, `*.pyc`, ... |
@@ -128,7 +132,7 @@ tar -xzf pacman-release.tar.gz
 | Instructions / Highscores | `ENTER` or `ESC` to go back |
 | In game | Arrow keys or `W` `A` `S` `D` to move (one cell per key press), `ESC` to pause |
 | Game over / Victory | `ENTER` to continue to the name entry |
-| Name entry | Type your name (max 10 characters), `BACKSPACE` to erase, `ENTER` to save |
+| Name entry | Type your name (max 10 characters: letters, digits and spaces; `SHIFT` for capitals), `BACKSPACE` to erase, `ENTER` to save |
 
 Leaving a game through *Pause > Main Menu* discards its score.
 
@@ -152,7 +156,8 @@ indicator appears in the HUD while a cheat is active.
 The configuration is a standard JSON file where **whole lines starting with
 `#` or `//` are comments** and are ignored (indentation before the marker is
 allowed). See [`config.json`](config.json) for a complete example (10
-levels).
+levels). The game always has **at least 10 levels** (the subject requires it):
+a shorter list is completed with default levels (see the `level` key).
 
 ```text
 # PAC-MAN CONFIG FILE
@@ -174,7 +179,7 @@ levels).
 | Key | Type | Default | Meaning and constraints |
 |---|---|---|---|
 | `highscore_filename` | string | `highscores.json` | Path of the highscore file (relative to the working directory; for the packaged game, to the folder of the executable). Empty or non-string: default. |
-| `level` | list of objects | one `20 x 20` level | One entry per level, in order (the game has as many levels as entries). Anything that is not a non-empty list: default. An entry that is not an object gets the default size. |
+| `level` | list of objects | `10` levels of `20 x 20` | One entry per level, in order. A list with **fewer than 10 entries is completed with default `20 x 20` levels up to 10**; a longer list is kept as is. Anything that is not a non-empty list gives the 10 default levels. An entry that is not an object gets the default size. |
 | `level[].width`, `level[].height` | integer | `20` | In cells. Values below **8** are raised to 8, values above **50** are lowered to 50; missing or non-integer values become 20. |
 | `lives` | integer | `3` | Starting lives, must be `> 0`. |
 | `points_per_pacgum` | integer | `10` | Must be `> 0`. |
@@ -196,6 +201,7 @@ levels).
   Invalid value 'abc' (expected an integer), using default: 3
   Level 4 width=300 too large, clamped to 50
   Invalid level 2 ([1]): expected an object with a width and a height, using default size
+  Only 2 level(s) configured, adding default levels up to 10
   ```
 
 - A file that is valid JSON but **not an object** (a list, a number, ...) gives
@@ -363,18 +369,26 @@ translate into transitions.
 
 `GameLoop` is the only code that reads pygame events. It sends each key on
 two separate channels: a **named action** (`"UP"`, `"ENTER"`, `"ESCAPE"`,
-cheat keys, ...) and, for printable ASCII characters, the **typed character**.
+cheat keys, ...) and, for letters, digits and space, the **typed character**.
 The second channel exists because the same key can be an action (`W` = up)
 and a letter of a name at the same time; each screen only listens to the
 channel it needs. Only `EnterNameState` uses typed characters.
+
+The typed character is computed **from the key code only**, with lookup
+tables (letters, digits, numeric keypad), the way an MLX key hook would do
+it. `SHIFT` is tracked through the key press and key release events to give
+capitals, and on an AZERTY keyboard it also gives the digits of the top row
+(whose key codes are the symbols `&`, `é`, `"`, ...). Keys that are not in
+the tables type nothing, so a name can only contain letters, digits and
+spaces.
 
 ### Error handling and code quality
 
 - Errors are caught in `main()` and reported as one `ERROR: <message>` line;
   an exception never ends in a Python traceback.
 - Resources (files) are always opened with context managers.
-- Type hints everywhere, PEP 257 docstrings, `flake8` clean, `mypy` clean
-  with the `make lint` flags.
+- Type hints everywhere, PEP 257 docstrings on the methods of every class,
+  `flake8` clean, `mypy` clean with the `make lint` flags.
 
 ### Graphics library: pygame vs MLX
 
@@ -389,12 +403,17 @@ or image loading are used. The complete list of what is called:
 | Open the window | `pygame.init`, `display.set_mode`, `display.set_caption` | `mlx_init`, `mlx_new_window` |
 | Fit the window to the screen | `display.Info` (desktop width and height) | `mlx_get_screen_size` |
 | Main loop and frame pacing | `time.Clock().tick`, `event.get` | `mlx_loop`, `mlx_loop_hook` |
-| Keyboard | `KEYDOWN` events, `K_*` constants | `mlx_key_hook` (key codes) |
+| Keyboard | `KEYDOWN` and `KEYUP` events, `K_*` constants | `mlx_hook` (key press and key release, key codes) |
 | Close the window | `QUIT` event, `pygame.quit` | `mlx_destroy_window` (close hook) |
 | Show the frame | `display.flip` | `mlx_put_image_to_window` |
-| Clear / fill, off-screen surface, copy | `Surface.fill`, `pygame.Surface`, `Surface.get_size`, `Surface.blit` | `mlx_new_image` + pixel writes, `mlx_put_image_to_window` (the size is known to the program) |
+| Clear / fill, copy | `Surface.fill`, `Surface.get_size`, `Surface.blit` | `mlx_new_image` + pixel writes, `mlx_put_image_to_window` (the size is known to the program) |
 | Lines and circles (maze walls, gums, characters) | `draw.line`, `draw.circle` | built from `mlx_pixel_put` (Bresenham / midpoint circle) |
 | Text | `font.SysFont(None, n)`, `Font.render(text, False, color)` (no anti-aliasing) | `mlx_string_put` |
+
+Two pygame conveniences are **deliberately not used**, because they have no
+MLX counterpart: transparency (`Surface.set_alpha`: the pause screen is a
+plain opaque screen) and the text produced by a key (`event.unicode`: the name
+entry uses the key-code tables described in [Keyboard input](#keyboard-input)).
 
 ---
 
@@ -465,21 +484,24 @@ GameLoop (pygame: window, clock, events)
   separates it from the player in a straight line.
 - Comments in the configuration are whole lines only (no comment after a
   value, no `/* ... */` blocks).
+- The name entry is built for **QWERTY and AZERTY** keyboards: with another
+  layout, some digits may not be typeable.
+- The pause screen is a plain menu: the frozen game is not shown behind it.
 
 ---
 
 ## Project Management
 
-**TODO (team): fill in this section.** Give a short overview of how the work
-was organised, and link the dedicated directory.
+The project was developed by a team of two (see the first line of this
+file). The source code is versioned with Git on GitHub; the quality checks
+(`make lint`, which runs `flake8` and `mypy`) and the release build
+(`make package`) are automated in the `Makefile`, and the game is published
+as a private/unlisted build on Itch.io.
 
-- Method and tools (Kanban board, Gantt, issue tracker, ...)
-- Team organisation: who did what, how decisions were made, how issues were
-  handled
-- Planning versus actual progress, risks and mitigations, blocking points
-- Acceptance test plan: features tested, bugs found and fixed
-
-All the project management documents are in
+**TODO (team): complete this section** with the elements that prove the
+approach (method and tools, who did what, planning versus actual progress,
+risks and mitigations, acceptance test plan), then link them here. All the
+project management documents are in
 [`project_management/`](project_management/) (**TODO: create this directory
 and add the documents**).
 
@@ -506,10 +528,12 @@ and add the documents**).
 **How AI was used**
 
 An AI assistant (Claude, by Anthropic) was used during development as a
-pair-programming and code-review tool. By task:
+pair-programming and code-review tool. Every suggestion was read, tested and
+discussed before being kept. By task:
 
-| How AI was used |
+| Task | Parts of the project | How AI was used |
 |---|---|---|
-| Understanding the assigned maze package |
-| Code review and debugging |
-| Documentation |
+| Understanding the assigned maze package | `src/maze/Maze.py`, [Maze Generation](#maze-generation) | Help to understand the interface of the package and the encoding of its cells; the loader and the wall decoding were then written and tested by the team |
+| Debugging | Whole project, `Makefile` | Review of the code against the subject (configuration handling, highscores, game rules, linting, packaging) and help to track down bugs; every finding was checked and fixed by the team |
+| Compliance with the MLX rule | `src/game_loop/GameLoop.py`, `src/graphic/screens/PauseState.py` | Help to replace `event.unicode` (key-code tables for the name entry) and `Surface.set_alpha` (opaque pause screen), then tested by the team |
+| Documentation | `README.md`, docstrings | Wording of docstrings and of the README sections, checked and corrected by the team |
