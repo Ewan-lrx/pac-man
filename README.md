@@ -498,12 +498,11 @@ file). The source code is versioned with Git on GitHub; the quality checks
 (`make package`) are automated in the `Makefile`, and the game is published
 as a private/unlisted build on Itch.io.
 
-**TODO (team): complete this section** with the elements that prove the
-approach (method and tools, who did what, planning versus actual progress,
-risks and mitigations, acceptance test plan), then link them here. All the
-project management documents are in
-[`project_management/`](project_management/) (**TODO: create this directory
-and add the documents**).
+## Project Management
+
+We started in early November and split responsibilities between `lhavard` (ghosts, configuration parsing, and cheat mode) and `ele-roux` (game engine and UI screens). Progress followed the plan well overall, with final wrap-up and submission taking slightly longer than expected due to `ele-roux` working on *Transcendance*. Risk and testing efforts focused on strict configuration handling (missing keys, negative integers, invalid types, and safe default fallbacks) as well as hands-on playtesting of the game features.
+
+Detailed project management documentation and evidence are available in [`./project_management/`](./project_management/).
 
 ---
 
